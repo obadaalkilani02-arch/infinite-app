@@ -22,15 +22,14 @@ function check(name, got, want, tol) {
 }
 const setVal = (id, v) => { doc.getElementById(id).value = String(v); };
 
-// ---------- U-value: assemblies vs office Excel ----------
-const OFFICE_U = { ext_wall: 0.720, int_wall: 2.294, wet_wall: 2.277, roof_typ: 1.599, roof_top: 0.661, ext_kitchen: 0.718, basement_wall: 1.567, lightwell_wall: 2.307 };
+// ---------- U-value: ready-made assembly, ASHRAE Fundamentals 2021 (SI) Ch.26 Table 1 k and Table 11 films ----------
+// lightwell_wall: 0.13 + 0.030/0.72 + 0.200/1.4 + 0.030/0.72 + 0.13 = 0.48619 m²K/W -> U = 2.057
 w.renderCalc('uvalue');
-for (const [key, u] of Object.entries(OFFICE_U)) {
-  w.loadUvAssembly(key);
-  check(`uvalue ${key} = ${u} (office file)`, w.calcUValue().U, u, 0.002);
-}
-w.loadUvAssembly('ext_wall');
-check('uvalue default film values follow ext_wall (Rsi 0.123)', +doc.getElementById('uv_rsi').value, 0.123, 1e-9);
+check('uvalue default film values (no preset): Table 11 wall Rsi 0.13 / Rse 0.04', doc.getElementById('uv_rsi').value + '/' + doc.getElementById('uv_rse').value, '0.13/0.04');
+check('uvalue only the lightwell_wall preset remains', Object.keys(w.eval('UV_ASSEMBLIES')).join(','), 'lightwell_wall');
+w.loadUvAssembly('lightwell_wall');
+check('uvalue lightwell_wall = 2.057 (ASHRAE F2021 Ch.26)', w.calcUValue().U, 2.057, 0.002);
+check('cooling-load lightwell assembly U = 2.06; only lightwell and custom offered', w.eval('CL_ASSEMBLY_U.lightwell.u') + ' ' + Object.keys(w.eval('CL_ASSEMBLY_U')).join(','), '2.06 lightwell,custom');
 setVal('uv_elemtype', 'roof');
 doc.getElementById('uv_elemtype').dispatchEvent(new w.Event('change'));
 check('uvalue element type roof -> ISO 6946 Rsi 0.10', +doc.getElementById('uv_rsi').value, 0.10, 1e-9);
@@ -48,10 +47,16 @@ check('chw 100 TR @10°F = 240 GPM (500 rule)', c.GPM, 240, 0.1);
 // (the previous SI-constant formula returned ≈0.014 for the same case)
 check('chw 5" @240 gpm H-W ≈ 1.44 ft/100ft', c.hf_per_100ft, 1.44, 0.03);
 check('chw 240 gpm @4 ft/s needs 4.95" → 5" pipe', c.selPipe.nom, '5"');
-check('chw table lookup in integer gap (4.5 gpm) -> 1"', w.chwTableLookup(4.5).size, '1"');
-check('chw table lookup in gap (24.5 gpm) -> 2"', w.chwTableLookup(24.5).size, '2"');
-check('chw table lookup 0.5 gpm -> ½"', w.chwTableLookup(0.5).size, '½"');
-check('chw table lookup above 13000 -> special design', w.chwTableLookup(20000).size.startsWith('>24'), true);
+// ASHRAE 90.1-2016 Table 6.5.4.6 (col 4 = >4400 h Other is the default); <=2" at 4 fps per Fundamentals 2021 Ch.22
+check('chw 4.5 gpm -> ¾" (½" carries 3.79 gpm at 4 ft/s)', w.chwTableLookup(4.5).size, '¾"');
+check('chw 24.5 gpm -> 1½" (25.4 gpm at 4 ft/s)', w.chwTableLookup(24.5).size, '1½"');
+check('chw 0.5 gpm -> ½"', w.chwTableLookup(0.5).size, '½"');
+check('chw 240 gpm >4400 h Other -> 5" (max 250)', w.chwTableLookup(240).size, '5"');
+check('chw 266 gpm >4400 h Other -> 6" (5" max 250)', w.chwTableLookup(266).size, '6"');
+check('chw 266 gpm <=2000 h VF/VS -> 3" (max 270)', w.chwTableLookup(266, 1).size, '3"');
+check('chw 2500 gpm <=2000 h Other -> 12" (max 2500)', w.chwTableLookup(2500, 0).size, '12"');
+check('chw 2000 gpm >4400 h Other -> 14" (5 ft/s in ID 13.25 = 2149 gpm)', w.chwTableLookup(2000).size, '14"');
+check('chw above 20" capacity -> special design', w.chwTableLookup(20000).size.startsWith('>20'), true);
 c = chw(3000, 10);
 check('chw 3000 TR: selects a pipe large enough (≥20")', ['20"', '24"'].includes(c.selPipe.nom), true);
 

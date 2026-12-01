@@ -883,11 +883,11 @@ check('Table 15 spot values: marble 2.90, soft stone 1750 1.05, normal concrete 
 check('every row has a positive conductivity, and rows flagged as paired by position are only the fibre, glass wool, cork and bitumen ones', [FRM.mats.every(m => m[2] > 0), [...new Set(FRM.mats.filter(m => m[3]).map(m => m[0].split(':')[0].split(' (')[0]))].sort()], [true, ['ألواح فلين', 'ألياف معدنية', 'زفت وبيتومين', 'صوف زجاجي'].sort()]);
 check('Jordan U-value form: film 0.12 + 0.06 (wall, moderate, type A); the Table 15 materials are an extra group at the end of every layer list', [+doc.getElementById('uv_rsi').value, +doc.getElementById('uv_rse').value, doc.querySelectorAll('#uv-tbody tr:first-child .uv-mat optgroup option').length], [0.12, 0.06, FRM.mats.length]);
 let uj = w.calcUValue();
-check('the default external wall (plaster 30, block 150, insulation 40, mortar 30, limestone 30) with the code film: U = 1 / (0.12 + 1.2359 + 0.06) = 0.706', +uj.U.toFixed(3), 0.706);
+check('the default wall (plaster 30, reinforced concrete 200, plaster 30; ASHRAE Ch.26 k 0.72 / 1.4) with the code film: U = 1 / (0.12 + 0.2262 + 0.06) = 2.462', +uj.U.toFixed(3), 2.462);
 setv(w, 'uv_cav', '20'); uj = w.calcUValue();
-check('a 20 mm unventilated cavity adds 0.18 m2K/W (horizontal flow, type A): U = 0.627', [uj.Rcav, +uj.U.toFixed(3)], [0.18, 0.627]);
+check('a 20 mm unventilated cavity adds 0.18 m2K/W (horizontal flow, type A): U = 1 / 0.5862 = 1.706', [uj.Rcav, +uj.U.toFixed(3)], [0.18, 1.706]);
 setv(w, 'uv_cav', ''); setv(w, 'uv_exp', '2'); w.uvJoChange();
-check('severe exposure lowers the outside film to 0.03 (U rises to 0.722)', [+doc.getElementById('uv_rse').value, +w.calcUValue().U.toFixed(3)], [0.03, 0.722]);
+check('severe exposure lowers the outside film to 0.03 (U rises to 1 / 0.3762 = 2.658)', [+doc.getElementById('uv_rse').value, +w.calcUValue().U.toFixed(3)], [0.03, 2.658]);
 setv(w, 'uv_mt', 'B'); w.uvJoChange();
 check('a shiny surface (B): inside 0.31 and outside 0.03 in severe exposure', [+doc.getElementById('uv_rsi').value, +doc.getElementById('uv_rse').value], [0.31, 0.03]);
 setv(w, 'uv_elemtype', 'roof'); w.uvElemTypeChange(doc.getElementById('uv_elemtype'));
@@ -895,12 +895,12 @@ check('changing the element to a roof refills the film from Tables 13 and 14 (B,
 setv(w, 'uv_elemtype', 'floor'); setv(w, 'uv_cav', '20'); setv(w, 'uv_mt', 'B'); const ujf = w.calcUValue();
 check('a floor with a 20 mm type B cavity (heat flow downward) takes 1.06 m2K/W', ujf.Rcav, 1.06);
 setv(w, 'uv_cav', ''); setv(w, 'uv_mt', 'A'); setv(w, 'uv_exp', '1'); w.uvJoChange();
-w.loadUvAssembly('int_wall');
-check('the internal partition takes the inner film on both faces (0.12 + 0.12 for a wall, type A) from the code, not the office value 0.123', [doc.getElementById('uv_elemtype').value, +doc.getElementById('uv_rsi').value, +doc.getElementById('uv_rse').value], ['wall', 0.12, 0.12]);
+w.loadUvAssembly('lightwell_wall');
+check('the light-well wall takes the inner film on both faces (0.12 + 0.12 for a wall, type A) from the Jordanian code', [doc.getElementById('uv_elemtype').value, +doc.getElementById('uv_rsi').value, +doc.getElementById('uv_rse').value], ['wall', 0.12, 0.12]);
 w.calcResult('uvalue');
 check('the results state the Jordanian film and the unused values of the code (Tables 13, 14, 16, the position-paired rows of Table 15)', ['كودة العزل الحراري الأردنية', 'الجدولين 13 و14', 'الجدول 16', 'رُبطت بموادها بترتيب ورودها'].every(s => doc.getElementById('uv_results').textContent.includes(s)), true);
 w = boot('intl'); w.renderCalc('uvalue');
-check('other codes keep the ISO film and the material list without the Jordanian group', [+w.document.getElementById('uv_rsi').value, !w.document.getElementById('uv_exp'), w.document.querySelectorAll('#uv-tbody tr:first-child .uv-mat optgroup').length, w.calcUValue().Rcav], [0.123, true, 0, 0]);
+check('other codes take the ASHRAE Ch.26 Table 11 inside film 0.13 and the material list without the Jordanian group', [+w.document.getElementById('uv_rsi').value, !w.document.getElementById('uv_exp'), w.document.querySelectorAll('#uv-tbody tr:first-child .uv-mat optgroup').length, w.calcUValue().Rcav], [0.13, true, 0, 0]);
 
 // ---------- Jordan: sanitary drainage code Table 4 and chapter 5 (vents, `vent`) ----------
 w = boot('jo'); doc = w.document; w.renderCalc('vent');
@@ -1041,7 +1041,7 @@ let dwr = w.eval('calcDuctWeight()');
 check('the takeoff under the Jordanian code: the default rows (600 x 400 rectangular, 600 round) use Table 4 (0.6 mm) and Table 5 (0.8 mm) and the weight breaks down by thickness', [dwr.jo, Object.keys(dwr.gaugeBreak).sort(), dwr.joTables.sort()], [true, ['0.6 mm — جدول 4', '0.8 mm — جدول 5'], ['4', '5']]);
 const dwAll = w.eval('calcDuctWeight().totalWeight'), dwArea = w.eval('calcDuctWeight().totalArea');
 setv(w, 'dw_material', 'aluminium'); dwr = w.eval('calcDuctWeight()');
-check('aluminium (density 2.70): rectangular 600 -> 0.8 mm (Table 8) and round 600 -> 1.0 mm (Table 9)', [dwr.density, dwr.joTables.sort(), Object.keys(dwr.gaugeBreak)], [2.70, ['8', '9'], ['0.8 mm — جدول 8', '1.0 mm — جدول 9']]);
+check('aluminium (SMACNA A.4 weight 2.74 kg/m² per mm): rectangular 600 -> 0.8 mm (Table 8) and round 600 -> 1.0 mm (Table 9)', [dwr.density, dwr.joTables.sort(), Object.keys(dwr.gaugeBreak)], [2.74, ['8', '9'], ['0.8 mm — جدول 8', '1.0 mm — جدول 9']]);
 setv(w, 'dw_material', 'galv'); setv(w, 'dw_jo_cls', 'high'); dwr = w.eval('calcDuctWeight()');
 check('high-velocity class: the rectangular rows move to Table 6 (0.8 mm for 600) and the round row stays on Table 5', dwr.joTables.sort(), ['5', '6']);
 setv(w, 'dw_jo_cls', 'low'); w.calcResult('ductweight');

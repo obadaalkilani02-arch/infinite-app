@@ -1,0 +1,13 @@
+{
+ "مقاس الأنبوب حسب الجدول": "Pipe size per Table",
+ "أقصى تدفق": "Maximum flow",
+ "للأنظمة ذات التدفق المتغير والمضخات متغيرة السرعة فقط": "for variable-flow systems with variable-speed pumps only",
+ "أقصى سرعة للعمود نفسه مع القطر الداخلي للأنبوب القياسي": "maximum velocity of the same column with the standard-weight pipe inside diameter",
+ "فأقل خارج الجدول": "and smaller are outside the table",
+ "حد السرعة": "velocity limit",
+ "يجب ألا يقل المقاس المختار عن هذا المقاس": "The selected size shall not be smaller than this size",
+ "الحد الأدنى للشفط الصافي من": "Minimum net exhaust from",
+ "للمعدات الخفيفة والمتوسطة فقط": "for light- and medium-duty equipment only",
+ "تصنيف المعدات من": "appliance classification from",
+ "، للمعدات الخفيفة والمتوسطة فقط؛ تصنيف المعدات من": ", for light- and medium-duty equipment only; appliance classification from"
+}
