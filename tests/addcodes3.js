@@ -3108,6 +3108,165 @@ check('hydrant mode shows 60 l/s and 864 m³; only group 1 visible', [tt.include
 set('xqr_m', '0'); w.calcResult('mewanmp'); tt = txt(w, 'xqr_results');
 check('switching back to demand mode works', [tt.includes('AWC'), doc.getElementById('xqr_g0').style.display === ''], [true, true]);
 }
+// ---------- part hazmaq: SBC 801-2018 (= IFC 2018) Tables 5003.1.1(1), 5003.1.1(2) maximum allowable quantity per control area with footnotes, and Table 5003.8.3.2 design and number of control areas (new calculator `hazmaq`, prefix xqs, values from the SBC 801-CR-18 text cross-checked with IFC 2018 US values) ----------
+{
+w = boot('sa'); doc = w.document;
+const J = x => JSON.parse(w.eval('JSON.stringify(' + x + ')'));
+const set = (id, val) => { w.document.getElementById(id).value = val; };
+const I = k => J('XQS_R.findIndex(r => r[1] === "' + k + '")');
+const C = o => J('xqsCalc(' + JSON.stringify(o) + ')');
+{
+  check('51 material rows (45 physical, 6 health) and 11 floor rows', [J('XQS_R.length'), J('XQS_R.filter(r => r[0] === "P").length'), J('XQS_F.length')], [51, 45, 11]);
+  check('Table 5003.1.1(1) printed cells: Class IB/IC 454 d,e / 454 d / 113.5 d; IIIB 49,962 e,f; Class IA open 38 d; Division 1.1 storage 0.45 e,g', [J('XQS_R[' + I('fl-IBIC') + '][5][1]'), J('XQS_R[' + I('fl-IBIC') + '][6][1]'), J('XQS_R[' + I('fl-IBIC') + '][7][1]'), J('XQS_R[' + I('cl-IIIB') + '][5][1]'), J('XQS_R[' + I('fl-IA') + '][7][1]'), J('XQS_R[' + I('exp-1.1') + '][5][0]')], ['454|de', '454|d', '113.5|d', '49962|ef', '38|d', '0.45|eg']);
+  check('flammable gas 28 m3 gaseous and (68) kg liquefied; oxidizing gas 42.5; pyrophoric gas 1.42 / 0.28 and open use 0', [J('XQS_R[' + I('fg-gas') + '][5][2]'), J('XQS_R[' + I('fg-liq') + '][5][1]'), J('XQS_R[' + I('oxg-gas') + '][5][2]'), J('XQS_R[' + I('pyro') + '][5][2]'), J('XQS_R[' + I('pyro') + '][6][2]'), J('XQS_R[' + I('pyro') + '][7]')], ['28|de', '(68)|de', '42.5|de', '1.42|eg', '0.28|eg', ['0', '0']]);
+  check('Table 5003.1.1(2): corrosives 2,270 kg / 1,893 L / 23 m3, open 454 / 378.5; highly toxic gas 0.57 d,g; toxics open 56.8', [J('XQS_R[' + I('cor') + '][5]'), J('XQS_R[' + I('cor') + '][7]'), J('XQS_R[' + I('htox') + '][5][2]'), J('XQS_R[' + I('tox') + '][7][0]')], [['2270|de', '1893|de', '23|de'], ['454|d', '378.5|d'], '0.57|dg', '56.8|d']);
+  check('Table 5003.8.3.2 rows: >9 = 5 % x 1 (2 h), 7-9 = 5 % x 2 (2 h), 3 = 50 % x 2 (1 h), 1 = 100 % x 4 (1 h), below 1 = 75 % x 3 (1 h), lower than 2 not allowed', [J('XQS_F[0].slice(2)'), J('XQS_F[1].slice(2)'), J('XQS_F[5].slice(2)'), J('XQS_F[7].slice(2)'), J('XQS_F[8].slice(2)'), J('XQS_F[10].slice(2)')], [[5, 1, 2], [5, 2, 2], [50, 2, 1], [100, 4, 1], [75, 3, 1], [null, null, null]]);
+  let r = C({i: I('fl-IBIC'), m: 0, st: 1, q: 500, spr: false, cab: false, fl: 7});
+  check('IB/IC storage, not sprinklered, no cabinets, floor 1: MAQ 454 L, 100 % x 4, 500 L exceeds, two control areas needed, group H-2 or H-3', [r.maq, r.perArea, r.perFloor, r.exceeded, r.areasNeeded, r.group, r.unit], [454, 454, 1816, true, 2, 'H-2 or H-3', 'L']);
+  r = C({i: I('fl-IBIC'), m: 0, st: 1, q: 900, spr: true, cab: true, fl: 5});
+  check('IB/IC storage sprinklered and in cabinets: 454 x 2 x 2 = 1,816 L; floor 3 = 50 % -> 908 per area, 1,816 per floor; 900 L within', [r.mult, r.maq, r.perArea, r.perFloor, r.exceeded], [4, 1816, 908, 1816, false]);
+  r = C({i: I('fl-IBIC'), m: 1, st: 1, q: 100, spr: false, cab: true, fl: 7});
+  check('use-closed cell has only d, so cabinets give no increase: 454', [r.mult, r.maq], [1, 454]);
+  r = C({i: I('exp-1.1'), m: 0, st: 0, q: 0.1, spr: false, cab: false, fl: 7});
+  check('Division 1.1 without sprinklers is not allowed (note g)', [r.notAllowed, r.notAllowedWhy, r.exceeded], [true, 'g-spr', true]);
+  r = C({i: I('exp-1.1'), m: 0, st: 0, q: 0.5, spr: true, cab: true, fl: 7});
+  check('Division 1.1 sprinklered and in cabinets: e only (no d) -> 0.45 x 2 = 0.9 kg', [r.notAllowed, r.maq, r.exceeded], [false, 0.9, false]);
+  r = C({i: I('cl-IIIB'), m: 0, st: 1, q: 1e6, spr: true, cab: false, fl: 0});
+  check('Class IIIB in a sprinklered building is not limited (note f)', [r.nl, r.exceeded], [true, false]);
+  r = C({i: I('cl-IIIB'), m: 2, st: 1, q: 1000, spr: false, cab: false, fl: 7});
+  check('Class IIIB open use not sprinklered: 12,491 L', [r.nl, r.maq, r.exceeded], [false, 12491, false]);
+  r = C({i: I('htox'), m: 0, st: 2, q: 0.1, spr: true, cab: false, fl: 7});
+  check('highly toxic gas outside an exhausted gas cabinet is not allowed (Table 5003.1.1(2) note g)', [r.notAllowed, r.notAllowedWhy], [true, 'g-cab']);
+  r = C({i: I('htox'), m: 0, st: 2, q: 1, spr: true, cab: true, fl: 7});
+  check('highly toxic gas in an ordinary storage cabinet or gas room (note e list) is still not allowed: note g needs an exhausted gas cabinet or exhausted enclosure', [r.notAllowed, r.notAllowedWhy], [true, 'g-cab']);
+  r = C({i: I('htox'), m: 0, st: 2, q: 1, spr: true, cab: false, gcab: true, fl: 7});
+  check('highly toxic gas, sprinklered, in an exhausted gas cabinet: d only -> 0.57 x 2 = 1.14 m3', [r.maq, r.unit, r.exceeded], [1.14, 'm³ (NTP)', false]);
+  r = C({i: I('fib-loose'), m: 0, st: 0, q: 1, spr: false, cab: false, fl: 7});
+  check('combustible fibers carry SBC note g: not allowed without sprinklers', [r.notes, r.notAllowed, r.notAllowedWhy], ['g', true, 'g-spr']);
+  r = C({i: I('fib-baled'), m: 2, st: 0, q: 6, spr: true, cab: true, fl: 7});
+  check('baled fibers open use, sprinklered: g satisfied, no d/e -> 5.7 m3, 6 exceeds, 2 areas', [r.notAllowed, r.maq, r.exceeded, r.areasNeeded], [false, 5.7, true, 2]);
+  r = C({i: I('ox-4'), m: 0, st: 0, q: 0.5, spr: true, cab: true, fl: 7});
+  check('Oxidizer Class 4 solid storage printed 0.45 g (no e): cabinets give no increase -> 0.45 kg, 0.5 exceeds', [r.mult, r.maq, r.exceeded], [1, 0.45, true]);
+  r = C({i: I('cor'), m: 0, st: 1, q: 200, spr: true, cab: false, fl: 0});
+  check('corrosive liquid, sprinklered, floor higher than 9: 1,893 x 2 = 3,786 L; 5 % x 1 = 189.3 L; 200 L exceeds', [r.maq, Math.round(r.perArea * 10) / 10, Math.round(r.perFloor * 10) / 10, r.exceeded, r.areasNeeded], [3786, 189.3, 189.3, true, 2]);
+  r = C({i: I('pyro'), m: 2, st: 0, q: 0.1, spr: true, cab: true, fl: 7});
+  check('pyrophoric open use is 0: any quantity exceeds', [r.maq, r.exceeded], [0, true]);
+  r = C({i: I('fl-IA'), m: 0, st: 1, q: 10, spr: false, cab: false, fl: 10});
+  check('floor lower than 2 below grade: not allowed', [r.floor.notAllowed, r.perArea, r.exceeded], [true, 0, true]);
+  r = C({i: I('fs'), m: 0, st: 1, q: 1, spr: false, cab: false, fl: 7});
+  check('flammable solid as liquid is NA; combustible dust is See Note q', [r.na, C({i: I('dust'), m: 0, st: 0, q: 1, spr: false, cab: false, fl: 7}).seeq], [true, true]);
+  check('Table 5003.8.3.2 alone: MAQ 1,000 on floor 2 above grade -> 75 % x 3 = 750 per area, 2,250 per floor', [J('xqsAreas(1000, 6).perArea'), J('xqsAreas(1000, 6).perFloor'), J('xqsAreas(1000, 6).floor.hr')], [750, 2250, 1]);
+}
+let tt;
+w.renderCalc('hazmaq'); w.calcResult('hazmaq'); tt = txt(w, 'xqs_results');
+check('default: Class IB/IC storage 500 L on floor 1 shows MAQ 454 and Group H-2 or H-3, the material group is visible and the manual group hidden', [tt.includes('454'), tt.includes('H-2 or H-3'), tt.includes('5003.1.1(1)'), doc.getElementById('xqs_g0').style.display === '', doc.getElementById('xqs_g1').style.display === 'none'], [true, true, true, true, true]);
+set('xqs_spr', '1'); set('xqs_cab', '1'); w.calcResult('hazmaq'); tt = txt(w, 'xqs_results');
+check('sprinklers and cabinets raise the MAQ to 1816', [tt.includes('1816')], [true]);
+set('xqs_i', String(I('exp-1.1'))); set('xqs_st', '0'); set('xqs_spr', '0'); w.calcResult('hazmaq'); tt = txt(w, 'xqs_results');
+check('Division 1.1 without sprinklers: not allowed (note g)', [tt.includes('غير مسموح'), tt.includes('الحاشية g')], [true, true]);
+set('xqs_m', '1'); set('xqs_mq', '1000'); set('xqs_fl', '6'); w.calcResult('hazmaq'); tt = txt(w, 'xqs_results');
+check('control-area mode: 75 % x 3 -> 750 and 2250, only its group visible', [tt.includes('75.0 %'), tt.includes('750'), tt.includes('2250'), doc.getElementById('xqs_g1').style.display === '', doc.getElementById('xqs_g0').style.display === 'none'], [true, true, true, true, true]);
+set('xqs_fl', '10'); w.calcResult('hazmaq'); tt = txt(w, 'xqs_results');
+check('lower than 2 below grade: Not Allowed', [tt.includes('Not Allowed')], [true]);
+set('xqs_m', '0'); w.calcResult('hazmaq'); tt = txt(w, 'xqs_results');
+check('back to the MAQ mode', [tt.includes('5003.1.1'), doc.getElementById('xqs_g0').style.display === ''], [true, true]);
+}
+// ---------- part nfpa69p: NFPA 69-2014 oxidant concentration reduction (7.2.3.1.2, 7.7.2.5, 7.7.2.7, 7.7.2.7.3) and combustible concentration reduction (8.3.1), read from page images 3813-3815 on 2026-12-02 ----------
+{
+w = boot('sa'); doc = w.document;
+const J = x => JSON.parse(w.eval('JSON.stringify(' + x + ')'));
+const set = (id, val) => { w.document.getElementById(id).value = val; };
+{
+  check('7.7.2.5 continuous: threshold 5, margin 2, 60 %; 7.7.2.7 periodic: threshold 7.5, margin 4.5, 40 % (page 3814)', [J('XQT_OX.map(m => [m[2], m[3], m[4], m[5]])')], [[['7.7.2.5', 5, 2, 0.6], ['7.7.2.7', 7.5, 4.5, 0.4]]]);
+  check('8.3.1 limits 25 / 60 / 50 % LFL, tube adjustment 2, vacuum 40 %, vent methane 25 (pages 3813-3815)', [J('XQT_CC.map(c => c[2])'), J('XQT_TUBE'), J('XQT_VAC'), J('XQT_VENT')], [[0.25, 0.6, 0.5], 2, 0.4, 25]);
+  check('continuous LOC 10: max 8; LOC 4: max 2.4 and 2.5 fails; LOC exactly 5: margin gives 3', [J('xqtCalc({mode:0,loc:10,ox:0,o2:7}).max'), J('xqtCalc({mode:0,loc:4,ox:0,o2:2.5}).ok'), J('+xqtCalc({mode:0,loc:4,ox:0,o2:0}).max.toFixed(6)'), J('xqtCalc({mode:0,loc:5,ox:0,o2:0}).max')], [8, false, 2.4, 3]);
+  check('periodic LOC 10: 5.5; LOC 7: 2.8; LOC exactly 7.5: 3', [J('xqtCalc({mode:0,loc:10,ox:1,o2:0}).max'), J('+xqtCalc({mode:0,loc:7,ox:1,o2:0}).max.toFixed(6)'), J('xqtCalc({mode:0,loc:7.5,ox:1,o2:0}).max')], [5.5, 2.8, 3]);
+  check('tube LOC 12 -> 10 -> continuous max 8 so 8 passes; vacuum LOC 10 -> 6; partial oxidation -> no limit', [J('xqtCalc({mode:0,loc:12,tube:true,ox:0,o2:8}).ok'), J('xqtCalc({mode:0,loc:10,ox:2,o2:0}).max'), J('xqtCalc({mode:0,loc:10,ox:0,partial:true,o2:0}).max')], [true, 6, null]);
+  check('vacuum 7.7.2.7.3(4): LOC 12 -> residual O2 partial-pressure limit 7.2; 8 fails, 7 passes', [J('xqtCalc({mode:0,loc:12,ox:2,o2:8}).max.toFixed(6)'), J('xqtCalc({mode:0,loc:12,ox:2,o2:8}).ok'), J('xqtCalc({mode:0,loc:12,ox:2,o2:7}).ok')], ['7.200000', false, true]);
+  check('LFL 5: 1.25 / 3 / 2.5 vol%; 1.5 vol% is 30 % LFL and fails the general limit', [J('xqtCalc({mode:1,lfl:5,conc:1.5,cc:0}).lim'), J('xqtCalc({mode:1,lfl:5,conc:1.5,cc:1}).lim'), J('xqtCalc({mode:1,lfl:5,conc:1.5,cc:2}).lim'), J('xqtCalc({mode:1,lfl:5,conc:1.5,cc:0}).pct'), J('xqtCalc({mode:1,lfl:5,conc:1.5,cc:0}).ok')], [1.25, 3, 2.5, 30, false]);
+}
+let tt;
+w.renderCalc('nfpa69p'); w.calcResult('nfpa69p'); tt = txt(w, 'xqt_results');
+check('default oxidant mode: LOC 10 continuous gives 8.00 vol% and group 0 visible', [tt.includes('8.00'), tt.includes('7.7.2.5'), doc.getElementById('xqt_g0').style.display === '', doc.getElementById('xqt_g1').style.display === 'none'], [true, true, true, true]);
+set('xqt_ox', '1'); w.calcResult('nfpa69p'); tt = txt(w, 'xqt_results');
+check('periodic monitoring gives 5.50 vol% and the operating 7 fails', [tt.includes('5.50'), tt.includes('يتجاوز الحد')], [true, true]);
+set('xqt_m', '1'); w.calcResult('nfpa69p'); tt = txt(w, 'xqt_results');
+check('combustible mode: LFL 5 gives 1.25 vol% and 20.00 % LFL, group 1 visible', [tt.includes('1.25'), tt.includes('20.00'), tt.includes('8.3.1'), doc.getElementById('xqt_g1').style.display === '', doc.getElementById('xqt_g0').style.display === 'none'], [true, true, true, true, true]);
+}
+// ---------- part a17esc: ASME A17.1-2019/CSA B44:19 Part 6 escalators and moving walks: incline, step width, speed, handrail, safety zone, rated loads (6.1.3.1, 6.1.3.5.2, 6.1.4.1.1, 6.1.3.4.5, 6.1.3.6.4, 6.1.3.9), moving walk Tables 6.2.3.7 and 6.2.4.1.1 and rated loads 6.2.3.10 (read from the page images 2026-12-02) ----------
+{
+w = boot('sa'); doc = w.document;
+const J = x => JSON.parse(w.eval('JSON.stringify(' + x + ')'));
+const set = (id, val) => { w.document.getElementById(id).value = val; };
+{
+  check('escalator limits as printed on pages 231-237: 30 deg + 1 deg field, step width 560-1020 mm, 0.5 m/s, handrail 900-1000 mm, zone +200 mm, headroom 2130 mm, D1 270, D3 210, D5 360', J('[XQV_E.angMax, XQV_E.angField, XQV_E.wMin, XQV_E.wMax, XQV_E.vMax, XQV_E.hrMin, XQV_E.hrMax, XQV_E.zoneAdd, XQV_E.head, XQV_E.D1, XQV_E.D3, XQV_E.D5]'), [30, 1, 560, 1020, 0.5, 900, 1000, 200, 2130, 270, 210, 360]);
+  check('moving walk: 3 deg within 900 mm, 12 deg max, D7 490, D9 370; Table 6.2.4.1.1 0-8 deg 0.9 m/s, above 8-12 deg 0.7 m/s; Table 6.2.3.7 rows', [J('[XQV_W.angEnd, XQV_W.endLen, XQV_W.angMax, XQV_W.D7, XQV_W.D9]'), J('XQV_SPD'), J('XQV_TW.w')], [[3, 900, 12, 490, 370], [[8, 0.9, 180], [12, 0.7, 140]], [[null, 1525, 1020], [1020, 1020, 1020], [1020, 1020, 0]]]);
+  const e = J('(r => [r.angOk, r.wOk, r.vOk, r.hrOk, Math.round(r.struct), Math.round(r.mach), Math.round(r.brkStop), Math.round(r.brkRun), r.zoneW, r.zoneL])(xqvCalc({mode: 0, ang: 30, w: 1000, v: 0.5, hr: 950, hc: 1300, rise: 5, riseMod: 5, A: 14}))');
+  check('escalator 30 deg, W 1000 mm, rise 5 m, A 14 m: structural 270x1203x14/1000 = 4547 kg, machinery 210x1203x8.660/1000 = 2188 kg, brake stopped 360x1203x8.660/1000 = 3751 kg, zone 1500 x 2600 mm', e, [true, true, true, true, 4547, 2188, 3751, 2188, 1500, 2600]);
+  check('escalator 31 deg passes by field tolerance, 31.5 deg fails; W 1100 fails; 0.6 m/s fails', J('[xqvCalc({mode: 0, ang: 31, w: 1000, v: 0.5, hr: 950, hc: 1300, rise: 5, riseMod: 5, A: 14}).angOk, xqvCalc({mode: 0, ang: 31.5, w: 1000, v: 0.5, hr: 950, hc: 1300, rise: 5, riseMod: 5, A: 14}).angOk, xqvCalc({mode: 0, ang: 30, w: 1100, v: 0.6, hr: 950, hc: 1300, rise: 5, riseMod: 5, A: 14}).wOk, xqvCalc({mode: 0, ang: 30, w: 1100, v: 0.6, hr: 950, hc: 1300, rise: 5, riseMod: 5, A: 14}).vOk]'), [true, false, false, false]);
+  check('moving walk 10 deg, 0.65 m/s, W 1000, A 40, C1 38: width max 1020, speed max 0.7, structural 19600 kg, machinery 14060 kg, brake stopped 18620 kg', J('(r => [r.wMax, r.vMax, r.ok, Math.round(r.struct), Math.round(r.mach), Math.round(r.brkStop)])(xqvCalc({mode: 1, ang: 10, angEnd: 3, w: 1000, v: 0.65, hb: 950, A: 40, C1: 38, C2: 38}))'), [1020, 0.7, true, 19600, 14060, 18620]);
+  check('moving walk 3 deg at 0.4 m/s is unrestricted; 10 deg at 0.8 m/s not permitted (width and speed); 4 deg at 0.6 m/s allows 1525 mm', J('[xqvCalc({mode: 1, ang: 3, angEnd: 3, w: 2000, v: 0.4, hb: 950, A: 1, C1: 1, C2: 1}).wOk, (r => [r.wMax, r.wOk, r.vOk])(xqvCalc({mode: 1, ang: 10, angEnd: 3, w: 1000, v: 0.8, hb: 950, A: 1, C1: 1, C2: 1})), xqvCalc({mode: 1, ang: 4, angEnd: 3, w: 1500, v: 0.6, hb: 950, A: 1, C1: 1, C2: 1}).wMax]'), [true, [0, false, false], 1525]);
+  check('modular brake loads per module 6.1.3.9.3(b): W 1000, 30 deg, rise/module 2 m: B2 = 3.464, stopped 360x1203x3.464/1000 = 1500 kg, running 210x1203x3.464/1000 = 875 kg', J('(r => [Math.round(r.brkStopMod), Math.round(r.brkRunMod)])(xqvCalc({mode: 0, ang: 30, w: 1000, v: 0.5, hr: 950, hc: 1300, rise: 5, riseMod: 2, A: 14}))'), [1500, 875]);
+  check('moving walk 6.2.3.10.3(b) per module C2 20 m: stopped 490x1000x20/1000 = 9800 kg, running 370x1000x20/1000 = 7400 kg; zone 6.2.3.8.4 hc 1300: 1500 x 2600 mm', J('(r => [Math.round(r.brkStopMod), Math.round(r.brkRunMod), r.zoneW, r.zoneL])(xqvCalc({mode: 1, ang: 10, angEnd: 3, w: 1000, v: 0.65, hb: 950, A: 40, C1: 38, C2: 20, hc: 1300}))'), [9800, 7400, 1500, 2600]);
+  check('moving walk 6.2.3.7 minimum 560 mm: 300 mm fails even where unrestricted, 560 passes', J('[xqvCalc({mode: 1, ang: 3, angEnd: 3, w: 300, v: 0.4, hb: 950, A: 1, C1: 1, C2: 1, hc: 500}).wOk, xqvCalc({mode: 1, ang: 3, angEnd: 3, w: 560, v: 0.4, hb: 950, A: 1, C1: 1, C2: 1, hc: 700}).wOk]'), [false, true]);
+}
+let tt;
+w.renderCalc('a17esc'); w.calcResult('a17esc'); tt = txt(w, 'xqv_results');
+check('escalator mode shows 6.1.3.1 and the structural load 4547 kg (default 30 deg, 1000 mm, A 14 m) with only group 0 visible', [tt.includes('6.1.3.1'), tt.includes('4547'), doc.getElementById('xqv_g0').style.display === '', doc.getElementById('xqv_g1').style.display === 'none'], [true, true, true, true]);
+set('xqv_m', '1'); w.calcResult('a17esc'); tt = txt(w, 'xqv_results');
+check('moving walk mode shows Table 6.2.3.7, 19600 kg and switches groups', [tt.includes('6.2.3.7'), tt.includes('19600'), doc.getElementById('xqv_g1').style.display === '', doc.getElementById('xqv_g0').style.display === 'none'], [true, true, true, true]);
+set('xqv_wv', '0.8'); w.calcResult('a17esc'); tt = txt(w, 'xqv_results');
+check('moving walk at 10 deg and 0.8 m/s shows Not permitted', tt.includes('Not permitted'), true);
+}
+// ---------- part sbc303m: SBC 303-CR-18 expansive / collapsible / sabkha soils, mats (Tables 8-1, 8-2) and deep foundations (14.2.6, 14.3.4.1.4-7, 14.3.12, Tables 14-1, 14-2) (new calculator `sbc303m`, 2026-12-02) ----------
+{
+w = boot('sa'); doc = w.document;
+const J = x => JSON.parse(w.eval('JSON.stringify(' + x + ')'));
+const set = (id, val) => { w.document.getElementById(id).value = val; };
+const C = o => J('xqwCalc(' + JSON.stringify(o) + ')');
+{
+  check('Table 9-1 limits 20/50/90/130 and Table 10-1 limits 2.0/6.0/10.0 as printed on pages 48 and 52', [J('XQW_EI.slice(0, 4).map(r => r[0])'), J('XQW_IE.slice(1, 4).map(r => r[0])'), J('XQW_EI[4][2]'), J('XQW_IE[4][2]')], [[20, 50, 90, 130], [2, 6, 10], 'Very high', 'Severe']);
+  check('Tables 10-6 and 10-7 (page 57): Df 1.0/1.5/2.0/2.5 m, Dwdes 3.5 m, ratios', [J('XQW_T106.map(r => r[2])'), J('XQW_T106.map(r => r[3])'), J('XQW_T107.map(r => r[2])')], [[1, 1.5, 2, 2.5], [3.5, 3.5, 3.5, 3.5], [[0.85, 0.75, 0.65], [0.65, 0.55, 0.45], [0.35, 0.3, 0.25]]]);
+  check('Tables 8-1 and 8-2 (page 43) subgrade moduli', [J('XQW_T81.map(r => [r[3], r[4]])'), J('XQW_T82.map(r => r[3])')], [[[15000, 10000], [45000, 30000], [175000, 100000]], [25000, 50000, 100000]]);
+  check('Table 14-1 (page 85): 28/28/28/35 MPa; Table 14-2 has 16 rows', [J('XQW_T141.map(r => r[2])'), J('XQW_T142.length')], [[28, 28, 28, 35], 16]);
+  let r = C({mode: 0, pi: 25, p200: 60, p5: 20, hasEI: true, ei: 60});
+  check('EI 60 is Medium and expansive', [r.en, r.expansive], ['Medium', true]);
+  r = C({mode: 0, pi: 25, p200: 60, p5: 20, hasEI: true, ei: 20});
+  check('EI 20.4 (unrounded) is Low and expansive', [C({mode: 0, hasEI: true, ei: 20.4}).en, C({mode: 0, hasEI: true, ei: 20.4}).expansive], ['Low', true]);
+  check('EI 20 is Very low and not expansive (needs EI > 20)', [r.en, r.expansive], ['Very low', false]);
+  r = C({mode: 0, pi: 14, p200: 60, p5: 20, hasEI: false, ei: 0});
+  check('without EI, PI 14 fails item 1', [r.i1, r.expansive], [false, false]);
+  r = C({mode: 1, wadi: true, gd: 16.9, clay: 10, hasIe: false, ie: 0, H: 2000, di: 19.0, df: 18.4, ho: 20.0});
+  check('items 1-3 met -> collapsible; Ic = (18.4-19.0)/20*100 = -3.0, rho = 2000/100*3 = 60 mm', [r.collapsible, +r.ic.toFixed(6), +r.rho.toFixed(6)], [true, -3, 60]);
+  check('Table 10-1 classes for Ie 0, 3, 10, 10.5', [0, 2.05, 3, 6.05, 10, 10.5].map(x => C({mode: 1, hasIe: true, ie: x, H: 0, di: 0, df: 0, ho: 1}).en), ['None', 'Moderate', 'Moderate', 'Moderately severe', 'Moderately severe', 'Severe']);
+  r = C({mode: 2, eps: 1.0, ft: 1, L: 6, Df: 0});
+  check('eps100 1.0 % Moderate, strip Level I, L 6 m: dHdiff = 6000/500 = 12 mm, dHtot = 12/0.55 = 21.818 mm, Zw = 3.5-1.5 = 2.0 m, sigma = 21.818/2000 = 1.0909 %', [r.cls, r.dfMin, r.lvlName, r.ratio, +r.dHdiff.toFixed(6), +r.dHtot.toFixed(3), +r.Zw.toFixed(6), +r.sig.toFixed(4), r.ftOk], ['Moderate', 1.5, 'Level I', 0.55, 12, 21.818, 2, 1.0909, true]);
+  r = C({mode: 2, eps: 1.0, ft: 2, L: 5, Df: 1.0});
+  check('mat Level I, L 5, Df 1.0 below min 1.5: dHdiff 10, dHtot 10/0.3 = 33.333, Zw 2.5, sigma 1.3333 %', [+r.dHtot.toFixed(3), r.Zw, +r.sig.toFixed(4), r.dfOk], [33.333, 2.5, 1.3333, false]);
+  r = C({mode: 2, eps: 6, ft: 0, L: 6});
+  check('eps100 6 % Very high: spread not allowed, Level II ratio 0.65, pre-wetting required', [r.cls, r.ftOk, r.ratio, r.prewet], ['Very high', false, 0.65, 'required']);
+  check('eps100 0.5 % stays Low', C({mode: 2, eps: 0.5, ft: 0, L: 0}).cls, 'Low');
+  check('SPT 8 is very soft (sabkha item 1), 9 is not', [C({mode: 3, n: 8}).soft, C({mode: 3, n: 9}).soft], [true, false]);
+  check('Table 8-1: N 20 submerged 30000, N 9 dry 15000, N 31 dry 175000', [C({mode: 4, soil: 0, n: 20, sub: true}).ks, C({mode: 4, soil: 0, n: 9, sub: false}).ks, C({mode: 4, soil: 0, n: 31, sub: false}).ks], [30000, 15000, 175000]);
+  check('Table 8-2: 215 kPa Stiff 25000, 500 kPa 100000, 100 kPa outside', [C({mode: 4, soil: 1, su: 215}).ks, C({mode: 4, soil: 1, su: 500}).ks, C({mode: 4, soil: 1, su: 100}).ok], [25000, 100000, false]);
+  const P = {mode: 5, el: 3, fc: 35, mt: 4, fpc: 5, fy: 420, Fy: 345, Fu: 450, A: 100000, s: 1200, d: 400, q: 200, wind: false, test: false, Qu: 900, Pw: 600};
+  r = C(P);
+  check('prestressed 0.33*35 - 0.27*5 = 10.2 MPa, P = 1020 kN; f\'c 35 meets 35; group: lateral yes (3200), axial no (1200); friction n/a for prestressed (null); FS 3; Pup 300; 2Pw 1200', [+r.fa.toFixed(6), +r.P.toFixed(6), r.fcOk, r.lat, r.ax, r.fric, r.fsUp, r.Pup, r.Pult], [10.2, 1020, true, true, false, null, 3, 300, 1200]);
+  check('reinforcement 0.4*420 = 168; other steel 0.35*345 = 120.75 -> 110; helical min(207, 225) = 207', [+C({...P, mt: 5}).fa.toFixed(6), C({...P, mt: 9}).fa, +C({...P, mt: 10}).fa.toFixed(6)], [168, 110, 207]);
+  check('friction q 120 -> 20 kPa; wind uplift by load test FS 1.5', [C({...P, mt: 2, q: 120}).fric, C({...P, mt: 2}).fric, C({...P, wind: true, test: true}).fsUp], [20, 24, 1.5]);
+}
+let tt;
+w.renderCalc('sbc303m'); w.calcResult('sbc303m'); tt = txt(w, 'xqw_results');
+check('default expansive mode shows Medium and only group 0', [tt.includes('Medium'), tt.includes('9-1'), doc.getElementById('xqw_g0').style.display === '', doc.getElementById('xqw_g5').style.display === 'none'], [true, true, true, true]);
+set('xqw_m', '1'); w.calcResult('sbc303m'); tt = txt(w, 'xqw_results');
+check('collapsible mode: Moderate, rho 60 mm', [tt.includes('Moderate'), tt.includes('60.0 mm'), doc.getElementById('xqw_g1').style.display === ''], [true, true, true]);
+set('xqw_m', '2'); w.calcResult('sbc303m'); tt = txt(w, 'xqw_results');
+check('BREA mode: Level I, 0.55, dHdiff 12.0, dHtot 21.8, sigma 1.09', [tt.includes('Level I'), tt.includes('0.55'), tt.includes('12.0 mm'), tt.includes('21.8 mm'), tt.includes('1.09 %')], [true, true, true, true, true]);
+set('xqw_m', '4'); w.calcResult('sbc303m'); tt = txt(w, 'xqw_results');
+check('mat mode: N 20 dry -> 45000', [tt.includes('45000'), tt.includes('Medium dense')], [true, true]);
+set('xqw_m', '5'); w.calcResult('sbc303m'); tt = txt(w, 'xqw_results');
+check('deep foundation mode: 0.3*28 = 8.4 MPa, 24 kPa friction', [tt.includes('8.4 MPa'), tt.includes('24.0 kPa'), doc.getElementById('xqw_g5').style.display === '', doc.getElementById('xqw_g0').style.display === 'none'], [true, true, true, true]);
+}
 console.log(fail ? `\n${fail} FAIL` : '\nall ok');
 if (errors.length) { console.log('jsdom errors:', errors.slice(0, 5)); fail++; }
 process.exit(fail ? 1 : 0);

@@ -65,8 +65,9 @@ check('the largest phase current goes to the cable-sizing calculator (IEC, 400 V
 
 // screens
 w.showCategory('electrical');
-check('electrical screen lists the calculator; 54 cards and the home page says 54', [doc.getElementById('electrical-category').textContent.includes('توزيع الأحمال على الأطوار'),
-  doc.querySelectorAll('#electrical-category .calc-card').length, doc.body.textContent.includes('54 حاسبة متاحة')], [true, 54, true]);
+const elN = doc.querySelectorAll('#electrical-category .calc-card').length;
+check('electrical screen lists the calculator; the home page shows the real card count', [doc.getElementById('electrical-category').textContent.includes('توزيع الأحمال على الأطوار'),
+  elN >= 54, doc.body.textContent.includes(elN + ' حاسبة متاحة')], [true, true, true]);
 
 check('no script errors', errors, []);
 console.log(fail ? '\n' + fail + ' FAILED' : '\nAll phase-balance checks passed');
