@@ -3267,6 +3267,141 @@ check('mat mode: N 20 dry -> 45000', [tt.includes('45000'), tt.includes('Medium 
 set('xqw_m', '5'); w.calcResult('sbc303m'); tt = txt(w, 'xqw_results');
 check('deep foundation mode: 0.3*28 = 8.4 MPa, 24 kPa friction', [tt.includes('8.4 MPa'), tt.includes('24.0 kPa'), doc.getElementById('xqw_g5').style.display === '', doc.getElementById('xqw_g0').style.display === 'none'], [true, true, true, true]);
 }
+// ---------- part nec725: NEC 2008 Articles 725/760 — Chapter 9 Tables 11(A), 11(B), 12(A), 12(B), 725.41/725.43, 760.41/760.43 (read from page images 70–684, 70–685) ----------
+{
+w = boot('sa'); doc = w.document;
+const J = x => JSON.parse(w.eval('JSON.stringify(' + x + ')'));
+const set = (id, val) => { w.document.getElementById(id).value = val; };
+const R = x => Math.round(x * 10000) / 10000;
+{
+  check('column counts 8, 9, 6, 6 as printed', [J('XQX_T.A.cols.length'), J('XQX_T.B.cols.length'), J('XQX_T.C.cols.length'), J('XQX_T.D.cols.length')], [8, 9, 6, 6]);
+  check('Table 11(A) inherently limited Class 2 over 30 through 150: Imax 0.005, nameplate 0.005 × Vmax', J('XQX_T.A.cols[2]'), ['Class 2', 1, 30, 150, null, [0.005, 0], null, [0.005, 2], [0.005, 0]]);
+  check('Table 11(B) Class 2 over 30 through 60 inherently: Imax 150/Vmax; not inherently Class 3 over 100 through 150: N.A., 1.0, 1.0', [J('XQX_T.B.cols[2][5]'), J('XQX_T.B.cols[8].slice(4,7)')], [[150, 1], ['NA', [1, 0], [1, 0]]]);
+  check('notes: 42.4, 15, 21.2, 24.8, 30, 12.4, 350 VA at 15 V', J('XQX_N'), {acNonSinPk: 42.4, acWetSin: 15, acWetNonSinPk: 21.2, dcIntPk: 24.8, dcWetCont: 30, dcWetIntPk: 12.4, trVmax: 15, trVA: 350});
+  check('725.41 / 725.43 values', J('XQX_C1'), {plV: 30, plVA: 1000, ocpPct: 167, othVAmax: 2500, othVI: 10000, rcV: 600, nplfaV: 600, ocp18: 7, ocp16: 10});
+  let r = J('xqxCalc({m:0,t:"A",cls:"Class 3",inh:1,V:48,I:3,VA:0,ocp:0,npva:100,npi:2,tr:false})');
+  check('AC inherently Class 3 at 48 V: Imax 150/48 = 3.125, nameplate 100 VA and 100/48 = 2.0833 A, passes', [r.col, R(r.Ilim), r.npVA, R(r.npI), r.ok], [3, 3.125, 100, 2.0833, true]);
+  r = J('xqxCalc({m:0,t:"A",cls:"Class 2",inh:0,V:24,I:40,VA:240,ocp:5,npva:100,npi:4,tr:false})');
+  check('AC not inherently Class 2 at 24 V: VA 250, Imax 1000/24 = 41.6667, OCP 100/24 = 4.1667 — 5 A fails', [r.col, r.VAlim, R(r.Ilim), R(r.ocpLim), r.ok], [5, 250, 41.6667, 4.1667, false]);
+  r = J('xqxCalc({m:0,t:"A",cls:"Class 2",inh:0,V:12,I:0,VA:300,ocp:5,npva:60,npi:5,tr:true})');
+  check('transformer at 12 V: Note 3 raises VAmax to 350, 300 VA passes; nameplate 5 × 12 = 60 VA', [r.VAlim, r.note3, r.npVA, r.ok], [350, true, 60, true]);
+  r = J('xqxCalc({m:0,t:"B",cls:"Class 3",inh:0,V:120,I:1,VA:0,ocp:1,npva:100,npi:0.8,tr:false})');
+  check('DC not inherently Class 3 at 120 V: N.A. VA, Imax 1.0, OCP 1.0, nameplate I 100/120 = 0.8333', [r.col, r.VAlim, r.Ilim, r.ocpLim, R(r.npI), r.ok], [8, 'NA', 1, 1, 0.8333, true]);
+  r = J('xqxCalc({m:0,t:"B",cls:"Class 3",inh:1,V:48,I:1,VA:0,ocp:0,npva:0,npi:0,tr:false})');
+  check('DC inherently Class 3 has no column at 48 V (over 60 through 100 only)', [r.found, r.cands], [false, [2, 6]]);
+  r = J('xqxCalc({m:1,t:"D",inh:1,V:24,I:4,VA:0,ocp:0,npva:100,npi:4,tr:false})');
+  check('PLFA DC inherently at 24 V: Imax 8.0, nameplate 100 VA and 100/24 = 4.1667 A', [r.col, r.Ilim, r.npVA, R(r.npI), r.ok], [1, 8, 100, 4.1667, true]);
+  r = J('xqxCalc({m:2,kind:0,V:24,VA:960,tr:false,ocp:60,Vmax:26,Imax:80,VAmax:2000,awg:14,amp:20})');
+  check('Class 1 PL non-transformer 24 V 960 VA: OCP max 1.67 × 960/24 = 66.8; 26 × 80 = 2080; 60 A > 20 A conductor fails', [R(r.ocpMax), r.vi, r.condOcp, r.ok], [66.8, 2080, 20, false]);
+  r = J('xqxCalc({m:2,kind:2,V:120,VA:0,tr:true,ocp:7,Vmax:0,Imax:0,VAmax:0,awg:18,amp:0})');
+  check('NPLFA 120 V with 18 AWG and 7 A passes', [r.condOcp, r.ok, r.chk.length], [7, true, 2]);
+  r = J('xqxCalc({m:0,t:"A",cls:"Class 2",inh:0,V:0,I:1,VA:0,ocp:0,npva:0,npi:0,tr:false})');
+  check('V = 0 rejected (no Infinity 1000/Vmax limits)', [r.found, r.badV, r.ok], [false, true, false]);
+  r = J('xqxCalc({m:0,t:"A",cls:"Class 2",inh:1,V:24,I:3,VA:0,ocp:0,npva:96,npi:4,tr:false,wf:2})');
+  check('AC Class 2 24 V wet contact sinusoidal: Note 2 limit 15 V fails', [r.star, r.wfLim, r.ok], [true, 15, false]);
+  r = J('xqxCalc({m:0,t:"B",cls:"Class 2",inh:1,V:24,I:3,VA:0,ocp:0,npva:96,npi:4,tr:false,wf:1})');
+  check('DC Class 2 24 V interrupted dry: Note 4 limit 24.8 V passes', [r.star, r.wfLim, r.ok], [true, 24.8, true]);
+  r = J('xqxCalc({m:0,t:"A",cls:"Class 3",inh:1,V:48,I:3,VA:0,ocp:0,npva:100,npi:2,tr:false,wf:3})');
+  check('Class 3 column not asterisked: no Note 2 check', [r.star, r.wfLim === undefined, r.ok], [false, true, true]);
+}
+let tt;
+w.renderCalc('nec725'); w.calcResult('nec725'); tt = txt(w, 'xqx_results');
+check('default: Table 11(A) Class 2 inherently 24 V column, group 0 visible', [tt.includes('Table 11(A)'), tt.includes('100/Vmax'), doc.getElementById('xqx_g0').style.display === '', doc.getElementById('xqx_g1').style.display === 'none'], [true, true, true, true]);
+set('xqx_m', '1'); set('xqx_ac', '1'); w.calcResult('nec725'); tt = txt(w, 'xqx_results');
+check('PLFA DC mode shows Table 12(B) and 760.121', [tt.includes('Table 12(B)'), tt.includes('760.121')], [true, true]);
+set('xqx_m', '2'); w.calcResult('nec725'); tt = txt(w, 'xqx_results');
+check('Class 1 mode shows 725.41 and switches groups', [tt.includes('725.41(A)'), tt.includes('66.800'), doc.getElementById('xqx_g1').style.display === '', doc.getElementById('xqx_g0').style.display === 'none'], [true, true, true, true]);
+}
+// ---------- part ipcmisc: IPC 2021 leftovers — Table 308.5 hangers, 314.2.2 condensate, 604.10.1 manifolds, 909.1 trap-to-vent, 913.4 waste stack vent, 914 circuit venting, 915.2.2 combination waste and vent, 917.2 single stack, 918 air admittance valves, 916 island venting, 919.2 engineered vents (read from page images 2026-12-02) ----------
+{
+w = boot('sa'); doc = w.document;
+const J = x => JSON.parse(w.eval('JSON.stringify(' + x + ')'));
+const set = (id, val) => { w.document.getElementById(id).value = val; };
+{
+  check('Table 308.5 has 21 rows; ABS 4/10, cast iron 5/15, lead continuous/4, steel 12/15 (p.3-4)', [J('XQY_HANG.length'), J('XQY_HANG[0].slice(2,4)'), J('XQY_HANG[3].slice(2,4)'), J('XQY_HANG[12].slice(2,4)'), J('XQY_HANG[20].slice(2,4)')], [21, [4, 10], [5, 15], [null, 4], [12, 15]]);
+  check('cast iron with 10-ft lengths gets 10 ft = 3.048 m (note a); PEX 1 in 2.67 ft (32 in = 0.8128 m) with note b', [J('xqyCalc({m:0,mat:3,ci10:1}).hM.toFixed(3)'), J('xqyCalc({m:0,mat:9}).hM.toFixed(4)'), J('xqyCalc({m:0,mat:9}).guide'), J('xqyCalc({m:0,mat:12}).hM')], ['3.048', '0.8128', true, null]);
+  check('Table 314.2.2: 100 kW = 28.43 ton -> 1 in; 879.25 kW = 250 ton -> 2 in; 900 kW out of table', [J('xqyCalc({m:1,kw:100}).row[2]'), J('xqyCalc({m:1,kw:100}).tons.toFixed(2)'), J('xqyCalc({m:1,kw:879.25}).row[2]'), J('xqyCalc({m:1,kw:900}).row')], ['1', '28.43', '2', null]);
+  check('Table 604.10.1: 30 L/min = 7.93 gpm -> 1 in at 4 ft/s, 3/4 in at 8 ft/s; 1-1/2 row 22/44', [J('xqyCalc({m:2,lpm:30,vel:4}).row[0]'), J('xqyCalc({m:2,lpm:30,vel:8}).row[0]'), J('XQY_MAN[4].slice(2)')], ['1', '3/4', [22, 44]]);
+  check('Table 909.1: 1-1/2 in trap 6 ft = 1.8288 m; 1.5 m ok, 2 m not, water closet unlimited; 4 in trap 16 ft at 1/8', [J('xqyCalc({m:3,trap:1,len:1.5}).maxM.toFixed(4)'), J('xqyCalc({m:3,trap:1,len:1.5}).ok'), J('xqyCalc({m:3,trap:1,len:2}).ok'), J('xqyCalc({m:3,trap:1,len:2,wc:1}).ok'), J('XQY_TRAP[4].slice(2)')], ['1.8288', true, false, true, ['1/8', 0.125, 16]]);
+  check('Table 913.4: 20 dfu total with 4 in one interval -> 3 in; 2 total with 2 in interval -> 2 in; 6 in stack 100', [J('xqyCalc({m:4,tot:20,bi:4}).row[0]'), J('xqyCalc({m:4,tot:2,bi:2}).row[0]'), J('XQY_WS[6][3]'), J('xqyCalc({m:4,tot:120,bi:4}).row'), J('xqyCalc({m:4,tot:20,bi:4,wc:1}).row')], ['3', '2', 100, null, null]);
+  check('Section 916: 1-1/2 in drain -> 1-1/4 in vent, over 40 ft -> 1-1/2 in; 4 in drain -> 2 in; 150 mm rise fails; other fixtures not permitted', [J('xqyCalc({m:9,fx:0,dd:1,len:6,rise:152}).vent'), J('xqyCalc({m:9,fx:0,dd:1,len:13,rise:152}).vent'), J('xqyCalc({m:9,fx:1,dd:5,len:6,rise:152}).vent'), J('xqyCalc({m:9,fx:0,dd:1,len:6,rise:150}).riseOk'), J('xqyCalc({m:9,fx:2,dd:1,len:6,rise:152}).okType')], ['1-1/4', '1-1/2', '2', false, false]);
+  check('Table 919.2: 2 L/s = 4.24 cfm -> column 5, 3 m + 20% of 5 m = 13.12 ft -> 3/4 in (20 ft); 4.7 L/s -> column 10 -> 1 in; 10 L/s out of table', [J('xqyCalc({m:10,q:2,len:3,dist:5}).col'), J('xqyCalc({m:10,q:2,len:3,dist:5}).lenFt.toFixed(2)'), J('xqyCalc({m:10,q:2,len:3,dist:5}).row[0]'), J('xqyCalc({m:10,q:2,len:3,dist:5}).cap'), J('xqyCalc({m:10,q:4.7,len:3,dist:5}).row[0]'), J('xqyCalc({m:10,q:10,len:3,dist:5}).row'), J('XQY_EV[4][1][11]')], [5, '13.12', '3/4', 20, '1', null, 100]);
+  check('Section 914: 9 fixtures exceed 8 (2 groups), 9 % slope exceeds 1:12, 4 water closets with upper branches need relief vent', [J('xqyCalc({m:5,n:9,wc:4,upper:1,slope:9}).nOk'), J('xqyCalc({m:5,n:9,wc:4,upper:1,slope:9}).groups'), J('xqyCalc({m:5,n:9,wc:4,upper:1,slope:9}).slopeOk'), J('xqyCalc({m:5,n:6,wc:4,upper:1,slope:2}).relief'), J('xqyCalc({m:5,n:6,wc:3,upper:1,slope:2}).relief')], [false, 2, false, true, false]);
+  check('Table 915.2.2: 10 dfu -> 3 in to a branch, 2-1/2 in to a building drain; 2.5 m drop exceeds 8 ft', [J('xqyCalc({m:6,dfu:10,bd:0,vert:1,slope:2}).row[0]'), J('xqyCalc({m:6,dfu:10,bd:1,vert:1,slope:2}).row[0]'), J('xqyCalc({m:6,dfu:10,bd:0,vert:2.5,slope:2}).vOk'), J('xqyCalc({m:6,dfu:10,bd:0,vert:1,slope:5}).sOk')], ['3', '2-1/2', false, false]);
+  check('Table 917.2: 200 dfu at 20 m -> 4 in; at 30 m (98 ft) -> 5 in; 20 dfu with 3 water closets skips 3 in; 15 in row', [J('xqyCalc({m:7,dfu:200,h:20,wc:0}).row[0]'), J('xqyCalc({m:7,dfu:200,h:30,wc:0}).row[0]'), J('xqyCalc({m:7,dfu:20,h:20,wc:3}).row[0]'), J('xqyCalc({m:7,dfu:20,h:20,wc:2}).row[0]'), J('XQY_SS[7]')], [4, 5, 4, 3, [15, 13600, 8100, 4500]]);
+  check('Section 918: stack-type AAV over 7 branch intervals prohibited; branch-type 5 intervals from top needs relief vent', [J('xqyCalc({m:8,stack:1,bi:7}).ok'), J('xqyCalc({m:8,stack:1,bi:6}).ok'), J('xqyCalc({m:8,stack:0,bi:5}).relief'), J('xqyCalc({m:8,stack:0,bi:4}).relief')], [false, true, true, false]);
+}
+let tt;
+w.renderCalc('ipcmisc'); w.calcResult('ipcmisc'); tt = txt(w, 'xqy_results');
+check('the default hanger mode shows ABS 1.22 m and 3.05 m with only its group visible', [tt.includes('1.22 m'), tt.includes('3.05 m'), tt.includes('308.5'), doc.getElementById('xqy_g0').style.display === '', doc.getElementById('xqy_g1').style.display === 'none'], [true, true, true, true, true]);
+set('xqy_m', '7'); w.calcResult('ipcmisc'); tt = txt(w, 'xqy_results');
+check('single-stack mode gives 4 in for 200 dfu at 20 m', [tt.includes('4 in'), tt.includes('917.2'), doc.getElementById('xqy_g7').style.display === '', doc.getElementById('xqy_g0').style.display === 'none'], [true, true, true, true]);
+set('xqy_m', '2'); w.calcResult('ipcmisc'); tt = txt(w, 'xqy_results');
+check('manifold mode gives 1 in for 30 L/min', [tt.includes('604.10.1'), tt.includes('1 in')], [true, true]);
+}
+// ---------- part syrrc2: Syrian RC code 2012 — slab tables 8-3 to 8-6, the α–r–γ–A0 table of 9-2-5-3, doubly reinforced rectangle 9-2-5-5, allowable stresses 10-3-2 and Table 10-1 (read from the page images 2026-12-03) ----------
+{
+w = boot('sa'); doc = w.document;
+const J = x => JSON.parse(w.eval('JSON.stringify(' + x + ')'));
+const set = (id, val) => { w.document.getElementById(id).value = val; };
+const R = (x, d) => Math.round(x * Math.pow(10, d)) / Math.pow(10, d);
+{
+  check('tables 8-3 to 8-6 have eleven rows (a/b 1.00 to 0.50) and nine support cases (pages 204-207)', [J('XQZ_R.length'), J('XQZ_NEG.length'), J('XQZ_NEG[0].length'), J('XQZ_DL.length'), J('XQZ_LL[10][1].length'), J('XQZ_W.length')], [11, 11, 9, 11, 9, 11]);
+  check('Table 8-3 at a/b = 0.80: case 2 0.065/0.027, case 3 only αB 0.061, case 5 only αA 0.083, case 9 0.075/0.017; case 1 empty', [J('XQZ_NEG[4][1]'), J('XQZ_NEG[4][2]'), J('XQZ_NEG[4][4]'), J('XQZ_NEG[4][8]'), J('XQZ_NEG[4][0]')], [[0.065, 0.027], [null, 0.061], [0.083, null], [0.075, 0.017], [null, null]]);
+  check('Table 8-4 row 1.00 αA DL and row 0.50 αB DL as printed', [J('XQZ_DL[0][0]'), J('XQZ_DL[10][1]')], [[0.036, 0.018, 0.018, 0.027, 0.027, 0.033, 0.027, 0.020, 0.023], [0.006, 0.002, 0.007, 0.004, 0.001, 0.003, 0.007, 0.004, 0.002]]);
+  check('Table 8-5 row 0.50 αA LL as printed', J('XQZ_LL[10][0]'), [0.095, 0.066, 0.088, 0.077, 0.067, 0.078, 0.092, 0.076, 0.067]);
+  check('Table 8-6: wa + wb = 1.00 in every printed cell', J('XQZ_W.every(r => r[0].every((x, i) => Math.abs(x + r[1][i] - 1) < 1e-9))'), true);
+  check('α table (pages 238-240) runs α 0.01 to 0.55 in 55 rows; α 0.30 gives r 1.98, γ 0.850, A0 0.255', [J('XQZ_AT.length'), J('XQZ_AT[29]'), J('XQZ_AT[54]')], [55, [0.30, 1.98, 0.850, 0.255], [0.55, 1.58, 0.725, 0.400]]);
+  check('Table 10-1 (page 271): b0/t 2..6 gives 0.50..0.30 f′c', J('XQZ_T101'), [[2, 0.50], [3, 0.45], [4, 0.40], [5, 0.35], [6, 0.30]]);
+  const s = J('xqzCalc({m: 0, a: 4, b: 5, c: 1, g: 7, p: 3})');
+  check('case 2, 4 × 5 m, g 7 + p 3: M−A = 0.065·10·16 = 10.4, M−B = 0.027·10·25 = 6.75, M+A = (0.026·7 + 0.041·3)·16 = 4.88, M+B = (0.011·7 + 0.017·3)·25 = 3.2, wa 7.1, wb 2.9', [R(s.ratio, 3), R(s.MnA, 3), R(s.MnB, 3), R(s.MpA, 3), R(s.MpB, 3), R(s.qa, 3), R(s.qb, 3)], [0.8, 10.4, 6.75, 4.88, 3.2, 7.1, 2.9]);
+  const s2 = J('xqzCalc({m: 0, a: 6, b: 5.4, c: 2, g: 5, p: 2})');
+  check('case 3, sides swapped (a = 5.4 short): ratio 0.90, no M−A, M−B = 0.070·7·36 = 17.64', [R(s2.ratio, 3), s2.nA, R(s2.MnA, 3), R(s2.MnB, 3)], [0.9, null, 0, 17.64]);
+  const s3 = J('xqzCalc({m: 0, a: 4.5, b: 5, c: 1, g: 10, p: 0})');
+  check('interpolation a/b 0.90 exact row: M−A = 0.055·10·20.25 = 11.1375', R(s3.MnA, 4), 11.1375);
+  const r1 = J('xqzCalc({m: 1, Mu: 150, b: 300, d: 550, fc: 25, fy: 400, om: 0.9})');
+  check('Mu 150 kN·m, 300 × 550, C25, fy 400: A0 = 166.667e6/(300·550²·21.25) = 0.0864, α = 0.0905, table α = 0.0914, As = 793.5 mm²', [R(r1.A0, 4), R(r1.alpha, 4), R(r1.alphaT, 4), R(r1.As, 1)], [0.0864, 0.0905, 0.0914, 793.5]);
+  const r2 = J('xqzCalc({m: 2, b: 300, d: 550, dp: 40, As: 2400, Asp: 600, fc: 25, fy: 400, om: 0.9})');
+  check('doubly reinforced 300 × 550, d′ 40, As 2400, A′s 600: limit 0.008987 ≤ 0.010909, Mu = 429.9 kN·m', [R(r2.net, 6), R(r2.lim, 6), r2.ok, R(r2.Mu, 1)], [0.010909, 0.008987, true, 429.9]);
+  check('d′ 50 fails condition 9-16 (0.011234 > 0.010909)', J('xqzCalc({m: 2, b: 300, d: 550, dp: 50, As: 2400, Asp: 600, fc: 25, fy: 400, om: 0.9}).ok'), false);
+  const a1 = J('xqzCalc({m: 3, fc: 25, fy: 400, kind: 1, e: 100, t: 400, bt: 3})');
+  check('eccentric compression e 100, t 400: (0.3 + 0.0625) f′c = 9.0625 MPa, steel 220 MPa, compression steel 15·9.0625 = 135.9', [R(a1.fcAllow, 4), R(a1.fs, 1), R(a1.fsComp, 1)], [9.0625, 220, 135.9]);
+  check('T section b0/t 3.5 gives 0.425 f′c; b0/t 1.5 gives 0.5 f′c; axial 0.3 f′c; eccentric capped at 0.55', [R(J('xqzCalc({m: 3, fc: 30, fy: 400, kind: 3, e: 0, t: 1, bt: 3.5}).k'), 4), J('xqzCalc({m: 3, fc: 30, fy: 400, kind: 3, e: 0, t: 1, bt: 1.5}).k'), J('xqzCalc({m: 3, fc: 30, fy: 400, kind: 0, e: 0, t: 1, bt: 1}).k'), J('xqzCalc({m: 3, fc: 30, fy: 400, kind: 1, e: 2000, t: 400, bt: 1}).k')], [0.425, 0.5, 0.3, 0.55]);
+  check('axial kind 0: no n·σc compression-steel value (10-3-2-1 (a) refers to 10-3-3-2); flexure keeps 15·0.55·25 = 206.25 → min(206.25, 220)', [J('isNaN(xqzCalc({m: 3, fc: 25, fy: 400, kind: 0, e: 0, t: 1, bt: 1}).fsComp)'), R(J('xqzCalc({m: 3, fc: 25, fy: 400, kind: 2, e: 0, t: 1, bt: 1}).fsComp'), 2)], [true, 206.25]);
+  check('T: flange 250 ≥ 0.4·600 gives 0.55 (c) 2; flange 50 < 60 mm gives rectangle (c) 3; flange 120 with d 600 uses Table 10-1 b0/t 4 → 0.40', [J('xqzCalc({m: 3, fc: 25, fy: 400, kind: 3, bt: 4, tf: 250, dd: 600}).k'), J('xqzCalc({m: 3, fc: 25, fy: 400, kind: 3, bt: 4, tf: 50, dd: 600}).asRect'), J('xqzCalc({m: 3, fc: 25, fy: 400, kind: 3, bt: 4, tf: 120, dd: 600}).k')], [0.55, true, 0.4]);
+  check('slab live load 6 > 5 kN/m² flagged (8-4-2-2 (b)); 3 not flagged', [J('xqzCalc({m: 0, a: 4, b: 5, c: 1, g: 7, p: 6}).pHigh'), J('xqzCalc({m: 0, a: 4, b: 5, c: 1, g: 7, p: 3}).pHigh')], [true, false]);
+  check('rectangle A0 0.45 > 0.400 table end: not ok, no As', [J('xqzCalc({m: 1, Mu: 0.45*300*550*550*21.25*0.9/1e6, b: 300, d: 550, fc: 25, fy: 400, om: 0.9}).ok')], [false]);
+}
+let tt;
+w.renderCalc('syrrc2'); w.calcResult('syrrc2'); tt = txt(w, 'xqz_results');
+check('the slab mode shows table 8-3 negative moments 10.40 and 6.75 kN·m/m and only group 0 is visible', [tt.includes('10.40'), tt.includes('6.75'), tt.includes('الجدول 8-3'), doc.getElementById('xqz_g0').style.display === '', doc.getElementById('xqz_g1').style.display === 'none'], [true, true, true, true, true]);
+set('xqz_m', '1'); w.calcResult('syrrc2'); tt = txt(w, 'xqz_results');
+check('the rectangle mode shows As 793 mm² (793.47 rounds down) and clause 9-2-5-3', [tt.includes('793 mm²'), tt.includes('9-2-5-3'), doc.getElementById('xqz_g1').style.display === ''], [true, true, true]);
+set('xqz_m', '2'); w.calcResult('syrrc2'); tt = txt(w, 'xqz_results');
+check('the doubly reinforced mode with default d′ 50 reports the failed condition 9-16', [tt.includes('9-16'), tt.includes('✘')], [true, true]);
+set('xqz_m', '3'); set('xqz_k', '1'); w.calcResult('syrrc2'); tt = txt(w, 'xqz_results');
+check('the allowable stress mode shows 9.06 MPa for e 100, t 400 and 220 MPa for the steel', [tt.includes('9.06'), tt.includes('220'), doc.getElementById('xqz_g3').style.display === ''], [true, true, true]);
+}
+// ---------- part a19gar: ASHRAE HVAC Applications 2023 (SI) Ch.16 parking garage CO ventilation Eq.(16)-(18), Tables 7-8 (read from page images 16.19-16.21, 2026-12-02) ----------
+{
+w = boot('sa'); doc = w.document;
+const J = x => JSON.parse(w.eval('JSON.stringify(' + x + ')'));
+const set = (id, val) => { w.document.getElementById(id).value = val; };
+{
+  check('Table 8 winter values 3.61, 3.38, 20.74, 18.96 average 11.67 g/min (Example 1)', [J('XRA_T8[1].slice(1)'), J('Math.round((3.61+3.38+20.74+18.96)/4*100)/100')], [[3.61, 3.38, 20.74, 18.96], 11.67]);
+  check('Table 7 and constants as printed', [J('XRA_T7'), J('XRA_G0'), J('XRA_C[25]'), J('XRA_MIN.imc')], [[[1, 35, 45], [3, 40, 50], [5, 70, 100]], 26.7, 0.692e-6, 0.0038]);
+  const r = J('xraCalc({cap:450,pct:40,N:0,E:700/60,th:120,co:25,Af:8360,H:2.74})');
+  check('Example 1: N 180, G 15.1, f 56.4 unrounded (book 56.6 = 100 x 15.1/26.7 from rounded G), Q 0.0047, 6.2 ach', [r.N, +r.G.toFixed(1), +r.f.toFixed(1), +r.Q.toFixed(4), +r.ach.toFixed(1)], [180, 15.1, 56.4, 0.0047, 6.2]);
+  check('6 ach alternative: Example 1 6.2 ach >= 6, Note 1 3.5 ach < 6', [r.ach6, J("xraCalc({cap:450,pct:40,N:0,E:6.60,th:120,co:25,Af:8360,H:2.74}).ach6"), J('XRA_MIN.ach')], [true, false, 6]);
+  const r2 = J('xraCalc({cap:450,pct:40,N:0,E:6.60,th:120,co:25,Af:8360,H:2.74})');
+  check('Note 1: E 6.60 g/min gives 0.0027 and 3.5 ach', [+r2.Q.toFixed(4), +r2.ach.toFixed(1)], [0.0027, 3.5]);
+}
+let tt;
+w.renderCalc('a19gar'); w.calcResult('a19gar'); tt = txt(w, 'xra_results');
+check('default shows Example 1 result and only group 0', [tt.includes('0.0047'), tt.includes('6 ach'), tt.includes('20 %'), tt.includes('Eq.(18)'), doc.getElementById('xra_g1').style.display === 'none'], [true, true, true, true, true]);
+set('xra_m', '1'); set('xra_se', '1'); w.calcResult('a19gar'); tt = txt(w, 'xra_results');
+check('table mode shows winter cold emissions', [tt.includes('20.74'), tt.includes('11.67'), doc.getElementById('xra_g1').style.display === ''], [true, true, true]);
+}
 console.log(fail ? `\n${fail} FAIL` : '\nall ok');
 if (errors.length) { console.log('jsdom errors:', errors.slice(0, 5)); fail++; }
 process.exit(fail ? 1 : 0);
