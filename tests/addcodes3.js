@@ -2991,6 +2991,123 @@ check('CMSA 17.3.2.1 with exposed unexpanded plastics says the commodity is not 
 set('xqk_m', '3'); set('xqk_ty', '0'); set('xqk_a', '100'); w.calcResult('nfpa13rack'); tt = txt(w, 'xqk_results');
 check('hose mode shows 250 gpm and 60 min for 100 m²', [tt.includes('12.8.6'), tt.includes('250 gpm'), tt.includes('60 min'), doc.getElementById('xqk_g3').style.display === ''], [true, true, true, true]);
 }
+// ---------- part iecc403f: IECC 2021 C403.8.1 fan power limitation (Tables C403.8.1(1)/(2)), C403.8.2 motor size, C403.8.3 FEI, C403.3.3 hot gas bypass, C403.3.4 boiler turndown, C403.4.4 VSD pumps (read from the page images C4-36, C4-39, C4-47, C4-49 on 2026-12-01) ----------
+{
+w = boot('sa'); doc = w.document;
+const J = x => JSON.parse(w.eval('JSON.stringify(' + x + ')'));
+const set = (id, val) => { w.document.getElementById(id).value = val; };
+{
+  check('Table C403.8.1(1) factors 0.0011/0.00094 constant volume, 0.0015/0.0013 variable volume, A divisor 4131', [J('XQM_LIM'), J('XQM_A_DIV')], [{cv: {hp: 0.0011, bhp: 0.00094}, vav: {hp: 0.0015, bhp: 0.0013}}, 4131]);
+  check('Table C403.8.1(2) has 18 rows; fixed values as printed', [J('XQM_PD.length'), J('XQM_PD.filter(d => d[2] === "f").map(d => d[3])')], [18, [0.5, 2.15, 0.5, 0.5, 0.9, 0.6, 0.15, 0.35, -0.6, -0.3, -0.2]]);
+  check('pressure drop rules: energy recovery 2.2 × 0.7 − 0.5, high-rise 275 ft, MERV 16 2 × 0.4', [J('xqmPd(9, 0.7).toFixed(4)'), J('xqmPd(14, 275).toFixed(4)'), J('xqmPd(6, 0.4).toFixed(4)'), J('xqmPd(14, 60)')], ['1.0400', '0.5000', '0.8000', 0]);
+  const r0 = J('xqmCalc({m: 0, vav: false, cfm: 10000, hpTot: 10, bhpTot: 11, rows: [{i: 5, x: 0, cfm: 10000}], fanBhp: 4})');
+  check('constant volume 10,000 cfm with MERV 13: hp limit 11, A = 0.9 × 10000 / 4131 = 2.1786, bhp limit 11.5786, motor 1.5 × 4 = 6', [r0.applies, r0.hpMax.toFixed(4), r0.A.toFixed(4), r0.bhpMax.toFixed(4), r0.ok1, r0.ok2, r0.mult, r0.motorRef, r0.motorExempt], [true, '11.0000', '2.1786', '11.5786', true, true, 1.5, 6, true]);
+  const r1 = J('xqmCalc({m: 0, vav: true, cfm: 10000, hpTot: 16, bhpTot: 13, rows: [], fanBhp: 6})');
+  check('variable volume 10,000 cfm: hp limit 15 (16 fails), bhp limit 13 (13 passes), 6 bhp uses 1.3 → 7.8', [r1.hpMax.toFixed(4), r1.ok1, r1.bhpMax.toFixed(4), r1.ok2, r1.motorRef.toFixed(2), r1.motorExempt], ['15.0000', false, '13.0000', true, '7.80', false]);
+  check('5 hp total does not trigger C403.8.1', [J('xqmCalc({m: 0, vav: false, cfm: 1000, hpTot: 5, bhpTot: 4, rows: [], fanBhp: 4}).applies')], [false]);
+  check('FEI: 1.00 general, 0.95 VAV; non-embedded 0.5 hp exempt; embedded 7.5 hp 6 kW with 0.98 fails', [J('xqmCalc({m: 1, vav: false, emb: false, hp: 7.5, kw: 6, fei: 1.0}).req'), J('xqmCalc({m: 1, vav: true, emb: false, hp: 7.5, kw: 6, fei: 0.96}).ok'), J('xqmCalc({m: 1, vav: false, emb: false, hp: 0.5, kw: 0.4, fei: 0.5}).exempt'), J('xqmCalc({m: 1, vav: false, emb: true, hp: 7.5, kw: 6, fei: 0.98}).ok'), J('xqmCalc({m: 1, vav: false, emb: true, hp: 5, kw: 6, fei: 0.5}).exempt')], [1, true, true, false, true]);
+  check('Table C403.3.3: 240,000 → 50 %, 240,001 → 25 %', [J('xqmCalc({m: 2, cap: 240000, pct: 50}).max'), J('xqmCalc({m: 2, cap: 240001, pct: 30}).max'), J('xqmCalc({m: 2, cap: 240001, pct: 30}).ok')], [50, 25, false]);
+  check('Table C403.3.4: 1,000,000 not covered by the clause; 5,000,000 → 3; 5,000,001 → 4; 10,000,001 → 5', [J('xqmCalc({m: 3, q: 1000000, td: 1}).applies'), J('xqmCalc({m: 3, q: 5000000, td: 3}).ratio'), J('xqmCalc({m: 3, q: 5000001, td: 3}).ratio'), J('xqmCalc({m: 3, q: 5000001, td: 3}).ok'), J('xqmCalc({m: 3, q: 10000001, td: 5}).ratio')], [false, 3, 4, false, 5]);
+  check('Table C403.4.4: 4A chilled 5 hp, 4A heating 10 hp, 2A chilled 3 hp, 0A heating 200 hp, 2B chilled 2 / heating 25', [J('xqmCalc({m: 4, z: "4A", hw: false, hp: 5}).th'), J('xqmCalc({m: 4, z: "4A", hw: false, hp: 5}).req'), J('xqmCalc({m: 4, z: "4A", hw: true, hp: 7.5}).th'), J('xqmCalc({m: 4, z: "4A", hw: true, hp: 7.5}).req'), J('xqmCalc({m: 4, z: "2A", hw: false, hp: 1}).th'), J('xqmCalc({m: 4, z: "0A", hw: true, hp: 1}).th'), J('xqmCalc({m: 4, z: "2B", hw: false, hp: 1}).th'), J('xqmCalc({m: 4, z: "2B", hw: true, hp: 1}).th')], [5, true, 10, false, 3, 200, 2, 25]);
+}
+let tt;
+w.renderCalc('iecc403f'); w.calcResult('iecc403f'); tt = txt(w, 'xqm_results');
+check('fan power mode shows the Option 1 and Option 2 limits with the clause note, only group 0 visible', [tt.includes('C403.8.1'), tt.includes('11.00 hp'), tt.includes('0.0011'), doc.getElementById('xqm_g0').style.display === '', doc.getElementById('xqm_g1').style.display === 'none'], [true, true, true, true, true]);
+set('xqm_m', '1'); w.calcResult('iecc403f'); tt = txt(w, 'xqm_results');
+check('FEI mode shows 1.00 and switches groups', [tt.includes('C403.8.3'), tt.includes('1.00'), doc.getElementById('xqm_g1').style.display === '', doc.getElementById('xqm_g0').style.display === 'none'], [true, true, true, true]);
+set('xqm_m', '2'); w.calcResult('iecc403f'); tt = txt(w, 'xqm_results');
+check('hot gas bypass mode: 50 kW → 50 %', [tt.includes('C403.3.3'), tt.includes('50 %')], [true, true]);
+set('xqm_m', '3'); w.calcResult('iecc403f'); tt = txt(w, 'xqm_results');
+check('boiler mode: 1500 kW → 5,117,707 Btu/h → 4 to 1', [tt.includes('C403.3.4'), tt.includes('4 to 1')], [true, true]);
+set('xqm_m', '4'); w.calcResult('iecc403f'); tt = txt(w, 'xqm_results');
+check('VSD mode: zone 4A chilled water 7.5 hp → ≥ 5 hp, required', [tt.includes('C403.4.4'), tt.includes('≥ 5 hp'), tt.includes('نعم'), doc.getElementById('xqm_g4').style.display === ''], [true, true, true, true]);
+}
+// ---------- part nfpa68v: NFPA 68-2013 deflagration vent area — gases/mists Pred ≤ 0.5 bar (7.2.1, 7.2.1.1, 7.2.7) and dusts (8.2.2 to 8.3.1) with limits (read from page images 68-15, 68-19, 68-20 on 2026-12-01) ----------
+{
+w = boot('sa'); doc = w.document;
+const J = x => JSON.parse(w.eval('JSON.stringify(' + x + ')'));
+const set = (id, val) => { w.document.getElementById(id).value = val; };
+const R = (x, d) => Math.round(x * Math.pow(10, d)) / Math.pow(10, d);
+{
+  check('printed limits: 8.2.2.2 Pmax 5-12 bar, KSt 10-800, V 0.1-10,000 m3, Pstat 0.75 bar; C coefficient 0.0223; mist Su 0.46; gas L/D 5, dust L/D 6 (8 for top-fed silos); 40 kg/m2; KSt 75; building 1.7', [J('XQN_LIM.pmax'), J('XQN_LIM.kst'), J('XQN_LIM.vol'), J('XQN_LIM.pstat'), J('XQN_LIM.gasCoef'), J('XQN_LIM.gasSuMist'), J('XQN_LIM.gasLD'), J('XQN_LIM.dustLD'), J('XQN_LIM.dustLD8'), J('XQN_LIM.mLim'), J('XQN_LIM.kstMin'), J('XQN_LIM.bldg')], [[5, 12], [10, 800], [0.1, 10000], 0.75, 0.0223, 0.46, 5, 6, 8, 40, 75, 1.7]);
+  const g = J('xqnCalc({mode:0, as:100, su:0.46, lam:1, pred:0.1, pmax:8, pstat:0.05, ld:1, xr:1})');
+  check('gas: C = 0.0223 x 0.46 = 0.010258; Av0 = 100 x 0.010258 / sqrt(0.1) = 3.2439 m2; Pstat 0.05 <= 0.1 - 0.024 ok', [R(g.C, 6), R(g.av0, 4), g.okPstat, g.okPred], [0.010258, 3.2439, true, true]);
+  const gp = J('xqnCalc({mode:0, as:100, su:0.46, lam:1, pred:0.1, pmax:8, pstat:0.09, ld:6, xr:0.5, ha:true})');
+  check('gas partial volume Xr 0.5: Av1 = 3.2439 x 0.5^(-1/3) x sqrt(0.4875/0.9875) = 2.8717; Pstat 0.09 > 0.076 fails; L/D 6 fails', [R(gp.av1, 3), gp.okPstat, gp.okLD], [2.872, false, false]);
+  const d = J('xqnCalc({mode:1, kst:200, pmax:8, pred:0.5, pstat:0.1, v:100, ld:3, silo:false, p0:0, vax:0, vtmax:0, bldg:false, n:1, m:0, fsh:1, xr:1})');
+  check('dust: Av0 = 1e-4 x 1.07148 x 200 x 31.623 x sqrt(15) = 2.6246; L/D 3 factor 1 + 0.6 x exp(-0.2375) = 1.47316, Av1 = 3.8664; MT = (6.67 x 0.5^0.2 x 100/sqrt200)^1.67 = 494.9', [R(d.av0, 3), R(d.ldF, 4), R(d.av1, 3), Math.round(d.mt), R(d.av4, 3)], [2.625, 1.4732, 3.866, 495, 3.866]);
+  const d2 = J('xqnCalc({mode:1, kst:200, pmax:8, pred:0.5, pstat:0.1, v:100, ld:1, silo:false, p0:0, vax:56, vtmax:0, bldg:false, n:1, m:0, fsh:1, xr:0.05})');
+  check('dust: vaxial 56 m/s gives factor 1 + 36/36 x 0.7 = 1.7 (8.2.5.7); Xr 0.05 <= Pi 0.0625 so no venting (8.3.2)', [R(d2.f2, 3), d2.eq2, d2.none], [1.7, '8.2.5.7', true]);
+  const d3 = J('xqnCalc({mode:1, kst:50, pmax:13, pred:0.2, pstat:0.8, v:1, ld:7, silo:false, p0:0.3, vax:0, vtmax:0, bldg:true, n:1, m:30, fsh:1.1, xr:1})');
+  check('dust limits fail; building factor 1.7; KSt 50 raised to 75 in 8.2.7; M 30 > MT so Av3 increased by FSH 1.1 x (1 + 0.0075 x 30^0.6 x sqrt75/(0.2^0.2))', [d3.okPmax, d3.okPstat, d3.okPin, d3.okLD, d3.eq2, d3.kstI, d3.inert, R(d3.f3, 4)], [false, false, false, false, '8.2.5.8', 75, true, R(1.1 * (1 + 0.0075 * Math.pow(30, 0.6) * Math.sqrt(75) / Math.pow(0.2, 0.2)), 4)]);
+  const gn = J("xqnCalc({mode:0, as:100, su:0.46, lam:1, pred:0.1, pmax:8, pstat:0.05, ld:1, xr:0.5})");
+  const gb = J("xqnCalc({mode:0, as:100, su:0.46, lam:1, pred:0.1, pmax:8, pstat:0.05, ld:1, xr:0.01, ha:true})");
+  check("gas 7.2.7.1: no documented hazard analysis so Av1 = Av0 3.2439; Xr 0.01 <= Pi 0.0125 is outside 7.2.7.3 (Xr > Pi), no venting waiver in chapter 7, Av1 = Av0", [gn.part, R(gn.av1, 4), gb.part, gb.xrBad, gb.none, R(gb.av1, 4)], [false, 3.2439, false, true, false, 3.2439]);
+  const dm = J("xqnCalc({mode:1, kst:200, pmax:8, pred:0.5, pstat:0.1, v:100, ld:1, silo:false, p0:0, vax:0, vtmax:0, bldg:false, n:1, m:50, fsh:1, xr:1})");
+  check("dust M 50 > 40 kg/m2: 8.2.6.1 limits Eq 8.2.6.2/8.2.7, Av3 and Av4 not computed (Annex G per 8.2.6.3)", [dm.okM, dm.av3, dm.av4], [false, null, null]);
+}
+let tt;
+w.renderCalc('nfpa68v'); w.calcResult('nfpa68v'); tt = txt(w, 'xqn_results');
+check('gas mode by default shows 3.244 m² and 7.2.1.1 and only group 0 is visible', [tt.includes('3.244'), tt.includes('7.2.1.1'), doc.getElementById('xqn_g0').style.display === '', doc.getElementById('xqn_g1').style.display === 'none'], [true, true, true, true]);
+set('xqn_m', '1'); set('xqn_dld', '3'); w.calcResult('nfpa68v'); tt = txt(w, 'xqn_results');
+check('dust mode shows Av0 2.625 and Av1 3.866 and switches groups', [tt.includes('2.625'), tt.includes('3.866'), tt.includes('8.2.2.2'), doc.getElementById('xqn_g1').style.display === '', doc.getElementById('xqn_g0').style.display === 'none'], [true, true, true, true, true]);
+set('xqn_m', '0'); w.calcResult('nfpa68v'); tt = txt(w, 'xqn_results');
+check('back to gas mode', [tt.includes('7.2.1a'), doc.getElementById('xqn_g0').style.display === ''], [true, true]);
+}
+// ---------- part smacnadc: SMACNA HVAC Duct Construction Standards 4th Ed. 2020 Tables 2-1 to 2-7 (rectangular reinforcement), 3-5 (round gage), 1-1 (seal class), read from the page images 2026-12-01 ----------
+{
+w = boot('sa'); doc = w.document;
+const J = x => JSON.parse(w.eval('JSON.stringify(' + x + ')'));
+const set = (id, val) => { w.document.getElementById(id).value = val; };
+{
+  check('seven pressure tables with 21 rows of 8 spacing cells each; Table 3-5 has 23 rows', [J('XQP_R.length'), J('XQP_R.map(t => t.length).join(",")'), J('XQP_R.every(t => t.every(r => r[2].length === 8))'), J('XQP_RD.length')], [7, '21,21,21,21,22,22,22', true, 23]);
+  check('Table 2-1 19-20 in. row: 24 ga., B-26 x6, A-26, A-26 (page 2.14)', [J('XQP_R[0][5][1]'), J('XQP_R[0][5][2].join(" ")')], [24, 'B-26 B-26 B-26 B-26 B-26 B-26 A-26 A-26']);
+  check('Table 2-3 37-42 in. row: Not Designed, H-16 ... E-26 (page 2.18)', [J('XQP_R[2][12][0]'), J('XQP_R[2][12][1]'), J('XQP_R[2][12][2].join(" ")')], [42, 0, 'H-16 H-18 G-20 G-22 F-24 E-24 E-26 E-26']);
+  check('Table 2-6 109-120 in.: Kt-16 Kt-16 Kt-18; Table 2-7 85-96 in. at 2 ft Lt-16', [J('XQP_R[5][21][2].slice(5).join(" ")'), J('XQP_R[6][19][2][7]')], ['Kt-16 Kt-16 Kt-18', 'Lt-16']);
+  check('Table 3-5: 20 in. 24/26, 66 in. 18/22, 96 in. 18/20', [J('XQP_RD[8].join(",")'), J('XQP_RD[17].join(",")'), J('XQP_RD[22].join(",")')], ['20,24,26', '66,18,22', '96,18,20']);
+  const a = J('xqpCalc({mode:0, pc:2, w:1000, unit:"mm", sp:4})');
+  check('2 in. wg, 1000 mm (39.37 in. -> 37-42 in. row), 4 ft: no-reinforcement Not Designed, code F-24', [a.max, a.noReinf, a.code, a.d.cls, a.d.ga], [42, 0, 'F-24', 'F', 24]);
+  const b = J('xqpCalc({mode:0, pc:5, w:120, unit:"in", sp:5})');
+  check('6 in. wg, 120 in., 3 ft: Kt-16 tie rod required', [b.code, b.d.tie, b.d.cls, b.d.ga], ['Kt-16', true, 'K', 16]);
+  const c = J('xqpCalc({mode:0, pc:1, w:84, unit:"in", sp:2})');
+  check('1 in. wg, 73-84 in., 6 ft: I-18G (tie-rod alternative G)', [c.code, c.d.alt, c.min], ['I-18G', 'G', 72]);
+  check('width over 120 in. is out of range', [J('xqpCalc({mode:0, pc:0, w:3100, unit:"mm", sp:0}).out')], [true]);
+  const d = J('xqpCalc({mode:1, d:500, unit:"mm"})');
+  check('round 500 mm (19.69 in.) -> 20 in. row: longitudinal 24, spiral 26', [d.max, d.lon, d.spi], [20, 24, 26]);
+  check('seal class: 3 in. B, 10 in. A, 2 in. C, 1 in. none, 1 in. VAV upstream C', [J('xqpCalc({mode:2, pc:3}).cls'), J('xqpCalc({mode:2, pc:6}).cls'), J('xqpCalc({mode:2, pc:2}).cls'), J('xqpCalc({mode:2, pc:1}).cls'), J('xqpCalc({mode:2, pc:1, vav:true}).cls')], ['B', 'A', 'C', '', 'C']);
+}
+let tt;
+w.renderCalc('smacnadc'); w.calcResult('smacnadc'); tt = txt(w, 'xqp_results');
+check('default rectangular mode shows Table 2-3 and F-24 for 1000 mm at 4 ft', [tt.includes('2-3'), tt.includes('F-24'), doc.getElementById('xqp_g0').style.display === '', doc.getElementById('xqp_g1').style.display === 'none'], [true, true, true, true]);
+set('xqp_m', '1'); w.calcResult('smacnadc'); tt = txt(w, 'xqp_results');
+check('round mode shows 24 ga. and 26 ga. for 500 mm', [tt.includes('3-5'), tt.includes('24 ga.'), tt.includes('26 ga.'), doc.getElementById('xqp_g1').style.display === ''], [true, true, true, true]);
+set('xqp_m', '2'); set('xqp_pc2', '3'); w.calcResult('smacnadc'); tt = txt(w, 'xqp_results');
+check('seal mode: 3 in. wg gives Seal Class B', [tt.includes('Seal Class B'), doc.getElementById('xqp_g2').style.display === '', doc.getElementById('xqp_g0').style.display === 'none'], [true, true, true]);
+}
+// ---------- part mewanmp: MEWA NMP Master Plan Guidelines Toolbox PW (Draft Feb 2018) Section 2 per-capita demand table, peak factors 1.5/2.5, hydrant flows (read from PDF page images 37-39, 2026-12-01) ----------
+{
+w = boot('sa'); doc = w.document;
+const J = x => JSON.parse(w.eval('JSON.stringify(' + x + ')'));
+const set = (id, val) => { w.document.getElementById(id).value = val; };
+{
+  check('per-capita table has 22 rows; Villa 250-300, Labor Accommodation 80-150, Hotel 300-500, Gym/Swimming Pool 100 as printed on PDF pages 38-39', [J('XQR_PC.length'), J('XQR_PC[2].slice(2)'), J('XQR_PC[3].slice(2)'), J('XQR_PC[7].slice(2)'), J('XQR_PC[21].slice(2)')], [22, [250, 300], [80, 150], [300, 500], [100, 100]]);
+  check('peak factors 1.5 and 2.5, overall cap 250 l/c/d, hydrants 15 l/s 2 h and 30 l/s 4 h', [J('XQR_PFD'), J('XQR_PFH'), J('XQR_MAXPC'), J('XQR_HYD.map(h => [h[2], h[3]])')], [1.5, 2.5, 250, [[15, 2], [30, 4], [30, 4]]]);
+  // Residential mid 225 l/c/d x 1000 = 225000 l/d; /(1-0.2) = 281250 l/d; PDD 421875 l/d; ADD 3.2552 l/s; PHD 2.5 x 3.2552 = 8.138 l/s
+  check('demand: 1000 residents at 225 l/c/d with UFW 20 %', J('(r => [r.pc, r.awc, r.add, r.pdd, +r.addS.toFixed(4), +r.phdS.toFixed(3), r.per])(xqrCalc({mode: 0, c: 0, pc: 0, p: 1000, ufw: 20}))'), [225, 225000, 281250, 421875, 3.2552, 8.138, 'capita']);
+  check('Villa at 300 in range; no per-category 250 cap flag', J('(r => [r.inRange, r.over])(xqrCalc({mode: 0, c: 2, pc: 300, p: 10, ufw: 0}))'), [true, undefined]);
+  // Hotel mid 400 l/room/d x 50 rooms = 20000 l/d, UFW 0 -> ADD 20000
+  check('Hotel per room, Restaurant per meal, Medical per bed', [J('(r => [r.pc, r.awc, r.add, r.per])(xqrCalc({mode: 0, c: 7, pc: 0, p: 50, ufw: 0}))'), J('xqrCalc({mode: 0, c: 6, pc: 0, p: 1, ufw: 0}).per'), J('xqrCalc({mode: 0, c: 15, pc: 0, p: 1, ufw: 0}).per')], [[400, 20000, 20000, 'room'], 'meal', 'bed']);
+  // 2 high-density hydrants: 60 l/s x 4 h x 3600 / 1000 = 864 m3
+  check('hydrants: 2 x 30 l/s for 4 h gives 60 l/s and 864 m3; one hydrant fails the minimum of two', [J('(r => [r.q, r.vol, r.nOk])(xqrCalc({mode: 1, h: 1, n: 2}))'), J('xqrCalc({mode: 1, h: 0, n: 1}).nOk'), J('xqrCalc({mode: 1, h: 0, n: 2}).vol')], [[60, 864, true], false, 216]);
+}
+let tt;
+w.renderCalc('mewanmp'); w.calcResult('mewanmp'); tt = txt(w, 'xqr_results');
+check('demand mode shows PDD 1.5 and PHD 2.5 and the 250 cap note; only group 0 visible', [tt.includes('PDD = 1.5'), tt.includes('PHD = 2.5'), tt.includes('250 l/c/d'), doc.getElementById('xqr_g0').style.display === '', doc.getElementById('xqr_g1').style.display === 'none'], [true, true, true, true, true]);
+set('xqr_m', '1'); set('xqr_h', '1'); set('xqr_n', '2'); w.calcResult('mewanmp'); tt = txt(w, 'xqr_results');
+check('hydrant mode shows 60 l/s and 864 m³; only group 1 visible', [tt.includes('60 l/s'), tt.includes('864'), doc.getElementById('xqr_g1').style.display === '', doc.getElementById('xqr_g0').style.display === 'none'], [true, true, true, true]);
+set('xqr_m', '0'); w.calcResult('mewanmp'); tt = txt(w, 'xqr_results');
+check('switching back to demand mode works', [tt.includes('AWC'), doc.getElementById('xqr_g0').style.display === ''], [true, true]);
+}
 console.log(fail ? `\n${fail} FAIL` : '\nall ok');
 if (errors.length) { console.log('jsdom errors:', errors.slice(0, 5)); fail++; }
 process.exit(fail ? 1 : 0);
