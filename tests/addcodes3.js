@@ -3402,6 +3402,130 @@ check('default shows Example 1 result and only group 0', [tt.includes('0.0047'),
 set('xra_m', '1'); set('xra_se', '1'); w.calcResult('a19gar'); tt = txt(w, 'xra_results');
 check('table mode shows winter cold emissions', [tt.includes('20.74'), tt.includes('11.67'), doc.getElementById('xra_g1').style.display === ''], [true, true, true]);
 }
+// ---------- part nec210: NEC 2008 210.52 dwelling receptacle outlets, 230.9/230.24/230.26 service-drop clearances, 230.42/230.79 minimum service ratings, 408.36/408.55/Table 408.5 panelboards (new calculator `nec210`, read from the page images 2026-12-02) ----------
+{
+w = boot('sa'); doc = w.document;
+const J = x => JSON.parse(w.eval('JSON.stringify(' + x + ')'));
+const set = (id, val) => { w.document.getElementById(id).value = val; };
+{
+  check('210.52 printed limits: 1.8 m spacing, 600 mm wall space, 300/600 mm countertop, 900 mm bath, 2.0 m outdoor, 1.86 m2 balcony, 3.0 m hallway (pages 70-52 to 70-54)', [J('XRB_REC.sp'), J('XRB_REC.wall_min'), J('XRB_REC.ct_min'), J('XRB_REC.ct_sp'), J('XRB_REC.bath'), J('XRB_REC.out_h'), J('XRB_REC.balc'), J('XRB_REC.hall'), J('XRB_REC.ct_above')], [1.8, 0.6, 0.3, 0.6, 0.9, 2.0, 1.86, 3.0, 0.5]);
+  check('230.24(B) 3.0/3.7/4.5/5.5 m (10/12/15/18 ft), 230.24(A) 2.5/0.9/0.45 m, 230.26 3.0 m, 230.9(A) 0.9 m', [J('XRB_VC.map(x => x[1])'), J('XRB_VC.map(x => x[2])'), J('XRB_ROOF.map(x => x[1])'), J('XRB_OTH.attach'), J('XRB_OTH.open')], [[3.0, 3.7, 4.5, 5.5], [10, 12, 15, 18], [2.5, 0.9, 0.45], 3.0, 0.9]);
+  check('230.79 15/30/100/60 A, Table 408.5 200 mm (8 in.) and 250 mm (10 in.), 75 mm rise', [J('XRB_SD.map(x => x[1])'), J('XRB_T4085.map(x => [x[1], x[2]])'), J('XRB_RISE')], [[15, 30, 100, 60], [[200, 8], [250, 10]], 75]);
+  const r0 = J('xrbCalc({m: 0, walls: [4.5, 3.6, 2.0, 0.5], cts: [2.5, 1.0, 0.2], isl: [[1.8, 0.9], [0.6, 0.25]], basins: 1, hall: 3.5, dw: 0, balc: [4, 1.5], laundry: true})');
+  check('receptacles: walls 4.5/3.6/2.0/0.5 m -> 2+1+1+0, counters 2.5/1.0/0.2 m -> 3+1+0, island 1, peninsula 0.6x0.25 -> 0, bath 1, hall 1, outdoor 2, balcony 4 m2 -> 1 and 1.5 m2 -> 0, laundry 1, total 15', [r0.walls.map(x => x.n), r0.cts.map(x => x.n), r0.isl.map(x => x.n), r0.bath, r0.hall, r0.out, r0.balc.map(x => x.n), r0.laundry, r0.total], [[2, 1, 1, 0], [3, 1, 0], [1, 0], 1, 1, 2, [1, 0], 1, 15]);
+  const r0b = J('xrbCalc({m: 0, walls: [], cts: [], isl: [], basins: 0, hall: 2.9, dw: 1, balc: [], laundry: false})');
+  check('hall 2.9 m needs none, multifamily at grade 1 outdoor, total 1', [r0b.hall, r0b.out, r0b.total], [0, 1, 1]);
+  const a = J('xrbCalc({m: 1, loc: 1, vg: 120, mess: true, roof: 1, vb: 240, hg: 3.5, hr: 1.0, ha: 3.2, ho: 0.8, above: false})');
+  check('residential 120 V -> 3.7 m and 3.5 m fails, roof Exception No. 2 at 240 V -> 0.9 m ok, attachment 3.2 m ok, 0.8 m from window fails', [a.grade, a.okGrade, a.roofReq, a.okRoof, a.okAtt, a.okOpen], [3.7, false, 0.9, true, true, false]);
+  const b2 = J('xrbCalc({m: 1, loc: 1, vg: 347, mess: true, roof: 1, vb: 480, hg: 0, hr: 0, ha: 0, ho: 0.5, above: true})');
+  check('residential 347 V to ground -> 4.5 m (15 ft), roof exception lost at 480 V -> 2.5 m, above window ok', [b2.grade, b2.grade_ft, b2.roofReq, b2.okRoof, b2.okOpen], [4.5, 15, 2.5, null, true]);
+  check('pedestrian item (1) needs messenger and <=150 V: 3.0 m with it, not applicable without', [J('xrbCalc({m: 1, loc: 0, vg: 120, mess: true, roof: 0, vb: 240}).grade'), J('xrbCalc({m: 1, loc: 0, vg: 120, mess: false, roof: 0, vb: 240}).grade'), J('xrbCalc({m: 1, loc: 3, vg: 120, roof: 2, vb: 240}).grade'), J('xrbCalc({m: 1, loc: 3, vg: 120, roof: 2, vb: 240}).roofReq')], [3.0, null, 5.5, 0.45]);
+  const s = J('xrbCalc({m: 2, inst: 2, nc: 60, c: 40, l100: false, disc: 100, amp: 100})');
+  check('one-family 60 A noncontinuous + 40 A continuous: 60 + 1.25x40 = 110 A conductors, disconnect 100 A ok, 100 A conductor fails', [s.min, s.load, s.ampA, s.ampReq, s.discReq, s.okDisc, s.okAmp], [100, 100, 110, 110, 100, true, false]);
+  check('100 % listed -> 100 A; small load 20+20 A other installation -> ampacity 60 A by 230.42(B)', [J('xrbCalc({m: 2, inst: 2, nc: 60, c: 40, l100: true}).ampA'), J('xrbCalc({m: 2, inst: 3, nc: 20, c: 20, l100: false}).ampReq'), J('xrbCalc({m: 2, inst: 0, nc: 5, c: 0}).discReq')], [100, 60, 15]);
+  const p = J('xrbCalc({m: 3, pr: 225, ocpd: 250, ex2: true, m1: 100, m2: 100, p1: 20, p2: 6, p3: 2, bus: 1, hs: 220, rise: 80})');
+  check('panel 225 A with 250 A OCPD fails, 20+2x6+3x2 = 38 devices, Exception No. 2 with 100+100 A ok, 408.55 Ex. 1 applies, noninsulated 250 mm needs more than 220, rise 80 mm fails', [p.okOcpd, p.dev, p.okEx2, p.ex1_55, p.sp, p.sp_in, p.okSp, p.okRise], [false, 38, true, true, 250, 10, false, false]);
+  check('43 devices or 400 A panel lose 408.55 Ex. 1; 42 devices keep Ex. 2', [J('xrbCalc({m: 3, pr: 225, ocpd: 200, p1: 43, p2: 0, p3: 0}).ex1_55'), J('xrbCalc({m: 3, pr: 400, ocpd: 400, p1: 10, p2: 0, p3: 0}).ex1_55'), J('xrbCalc({m: 3, pr: 225, ocpd: 200, ex2: true, m1: 150, m2: 100, p1: 42, p2: 0, p3: 0}).okEx2'), J('xrbCalc({m: 3, pr: 225, ocpd: 200, ex2: true, m1: 100, m2: 100, p1: 42, p2: 0, p3: 0}).okEx2')], [false, false, false, true]);
+  check('210.52(G) one-family: 1 basement + 1 attached garage + 0 detached = 2 more -> total 17; not one-family -> 0', [J('xrbCalc({m: 0, walls: [4.5, 3.6, 2.0, 0.5], cts: [2.5, 1.0, 0.2], isl: [[1.8, 0.9], [0.6, 0.25]], basins: 1, hall: 3.5, dw: 0, balc: [4, 1.5], laundry: true, one: true, nbas: 1, nga: 1, ngd: 0}).gar'), J('xrbCalc({m: 0, walls: [4.5, 3.6, 2.0, 0.5], cts: [2.5, 1.0, 0.2], isl: [[1.8, 0.9], [0.6, 0.25]], basins: 1, hall: 3.5, dw: 0, balc: [4, 1.5], laundry: true, one: true, nbas: 1, nga: 1, ngd: 0}).total'), J('xrbCalc({m: 0, walls: [], cts: [], isl: [], basins: 0, hall: 0, dw: 2, balc: [], laundry: false, one: false, nbas: 2, nga: 1, ngd: 1}).total')], [2, 17, 0]);
+  const e1 = J('xrbCalc({m: 1, loc: 1, vg: 120, mess: true, roof: 3, vb: 240, hr: 3.0, hp: 3.5})');
+  check('230.24(A) Ex. 1 traffic roof at residential 120 V -> 3.7 m (12 ft), 3.0 m fails; 230.9(B) platform 3.5 m fails, 3.7 m ok', [e1.roofReq, e1.roofReq_ft, e1.okRoof, e1.okPlat, J('xrbCalc({m: 1, loc: 1, vg: 120, roof: 3, vb: 480, hp: 3.7}).okPlat'), J('xrbCalc({m: 1, loc: 1, vg: 120, roof: 3, vb: 480, hp: 3.7}).roofReq'), J('xrbCalc({m: 1, loc: 0, vg: 120, mess: false, roof: 3, vb: 240, hr: 2}).roofReq')], [3.7, 12, false, false, true, 3.7, null]);
+  check('408.36 Ex. 1 / Ex. 3 waive the 250 A > 225 A failure', [J('xrbCalc({m: 3, pr: 225, ocpd: 250, exw: 1, p1: 0, p2: 0, p3: 0}).okOcpd'), J('xrbCalc({m: 3, pr: 225, ocpd: 250, exw: 2, p1: 0, p2: 0, p3: 0}).exw'), J('xrbCalc({m: 3, pr: 225, ocpd: 250, exw: 0, p1: 0, p2: 0, p3: 0}).okOcpd')], [null, 2, false]);
+}
+let tt;
+w.renderCalc('nec210'); w.calcResult('nec210'); tt = txt(w, 'xrb_results');
+check('default receptacle mode shows total 15 and cites 210.52', [tt.includes('15'), tt.includes('210.52'), tt.includes('1.8 m'), doc.getElementById('xrb_g0').style.display === '', doc.getElementById('xrb_g1').style.display === 'none'], [true, true, true, true, true]);
+set('xrb_m', '1'); w.calcResult('nec210'); tt = txt(w, 'xrb_results');
+check('clearance mode shows 3.70 m and 230.24', [tt.includes('3.70 m'), tt.includes('230.24'), doc.getElementById('xrb_g1').style.display === '', doc.getElementById('xrb_g0').style.display === 'none'], [true, true, true, true]);
+set('xrb_m', '2'); w.calcResult('nec210'); tt = txt(w, 'xrb_results');
+check('rating mode shows 100 A and 110.00 A', [tt.includes('100 A'), tt.includes('110.00 A'), tt.includes('230.79')], [true, true, true]);
+set('xrb_m', '3'); w.calcResult('nec210'); tt = txt(w, 'xrb_results');
+check('panel mode shows 38 devices, 200 mm and 408.36', [tt.includes('38'), tt.includes('200 mm'), tt.includes('408.36'), doc.getElementById('xrb_g3').style.display === ''], [true, true, true, true]);
+}
+// ---------- part a19nat: ASHRAE Handbook—HVAC Applications 2023 (SI) Chapter 6 Indoor Swimming Pools: evaporation Eq.(2)/(3), Table 1 activity factors, Table 2 design conditions, air delivery rates, Eq.(1) surface temperature (read from page images 6.5 and 6.6, 2026-12-02) ----------
+{
+w = boot('sa'); doc = w.document;
+const J = x => JSON.parse(w.eval('JSON.stringify(' + x + ')'));
+const set = (id, val) => { w.document.getElementById(id).value = val; };
+{
+  check('Table 1 has nine rows with Fa 0.5, 0.5, 0.65, 0.65, 0.8, 1, 1, 1.5 (minimum), N/A as printed on page 6.5', [J('XRC_FA.length'), J('XRC_FA.map(t => t[2])'), J('XRC_FA[7][3]')], [9, [0.5, 0.5, 0.65, 0.65, 0.8, 1, 1, 1.5, null], true]);
+  check('Table 2 has seven pool types; therapeutic water 29 to 35 °C, whirlpool water 36 to 40 °C (97 to 104 °F), elderly air 29 to 32 °C, RH 50 to 60 for all', [J('XRC_DC.length'), J('XRC_DC[1][3]'), J('XRC_DC[6][3]'), J('XRC_DC[6][6]'), J('XRC_DC[4][2]'), J('XRC_DC.every(d => d[4][0] === 50 && d[4][1] === 60)')], [7, [29, 35], [36, 40], [97, 104], [29, 32], true]);
+  check('air delivery rates 4-6, 6-8, 4-6 ach; code minimum 6 ach; negative pressure 15 to 40 Pa; Eq.(1) K 0.68, 0.95, 0.76', [J('XRC_ACH.map(a => [a[2], a[3]])'), J('XRC_ACH_CODE'), J('XRC_NEG'), J('XRC_K.map(k => k[2])')], [[[4, 6], [6, 8], [4, 6]], 6, [15, 40], [0.68, 0.95, 0.76]]);
+  check('Eq.(2): A 400 m², Y 2400, V 0.1, pw 3.36, pa 1.67, public Fa 1 gives 400/2400 × 1.69 × 0.09682 = 0.027271 kg/s; Eq.(3) gives 4e-5 × 400 × 1.69 = 0.027040 kg/s', [J('xrcCalc({mode: 0, t: 5, A: 400, Y: 2400, V: 0.1, pw: 3.36, pa: 1.67, Fa: 0}).w2a.toFixed(6)'), J('xrcCalc({mode: 0, t: 5, A: 400, Y: 2400, V: 0.1, pw: 3.36, pa: 1.67, Fa: 0}).w3.toFixed(6)')], ['0.027271', '0.027040']);
+  check('hotel Fa 0.8 gives Eq.(3) 0.021632 kg/s; water-park features give N/A and no evaporation or load result', [J('xrcCalc({mode: 0, t: 4, A: 400, Y: 2400, V: 0.1, pw: 3.36, pa: 1.67, Fa: 0}).w3.toFixed(6)'), J('xrcCalc({mode: 0, t: 8, A: 400, Y: 2400, V: 0.1, pw: 3.36, pa: 1.67, Fa: 0}).na'), J('xrcCalc({mode: 0, t: 8, A: 400, Y: 2400, V: 0.1, pw: 3.36, pa: 1.67, Fa: 0}).w2a'), J('xrcCalc({mode: 0, t: 8, A: 400, Y: 2400, V: 0.1, pw: 3.36, pa: 1.67, Fa: 0}).q2')], ['0.021632', true, null, null]);
+  check('Eq.(3) range checks V only (0.05 to 0.15 m/s); Y 2300 is not rejected since no tolerance is printed', [J('xrcCalc({mode: 0, t: 5, A: 400, Y: 2300, V: 0.1, pw: 3.36, pa: 1.67, Fa: 0}).inRange'), J('xrcCalc({mode: 0, t: 5, A: 400, Y: 2400, V: 0.2, pw: 3.36, pa: 1.67, Fa: 0}).inRange')], [true, false]);
+  check('Eq.(1) book example: 29 °C inside, -18 °C outside, U 0.4, vertical gives 29 - 0.68 × 0.4 × 47 = 16.216 °C, below dew point 17.8 so condensation', [J('xrcCalc({mode: 3, k: 0, ti: 29, to: -18, U: 0.4, dew: 17.8}).Ts.toFixed(3)'), J('xrcCalc({mode: 3, k: 0, ti: 29, to: -18, U: 0.4, dew: 17.8}).cond')], ['16.216', true]);
+  check('air changes: 6000 m³ pool area gives 4 to 6 ach = 6.667 to 10 m³/s; 10 m³/s is 6 ach', [J('xrcCalc({mode: 2, t: 0, vol: 6000, q: 10, dP: 25}).qlo.toFixed(3)'), J('xrcCalc({mode: 2, t: 0, vol: 6000, q: 10, dP: 25}).ach'), J('xrcCalc({mode: 2, t: 0, vol: 6000, q: 10, dP: 50}).okP')], ['6.667', 6, false]);
+  check('design conditions: recreational 28 °C air, 27 °C water, 55 % meets Table 2 and the 1 to 2 K rule; competition with water 30 fails', [J('(r => [r.okA, r.okW, r.okH, r.okDiff])(xrcCalc({mode: 1, t: 0, ta: 28, tw: 27, rh: 55, pub: true}))'), J('xrcCalc({mode: 1, t: 2, ta: 28, tw: 30, rh: 55, pub: true}).okW')], [[true, true, true, true], false]);
+  check('1 to 2 K rule only for public/institutional pools: whirlpool 28 air, 38 water not public gives okDiff null; public 28/30 fails', [J('xrcCalc({mode: 1, t: 6, ta: 28, tw: 38, rh: 55, pub: false}).okDiff'), J('xrcCalc({mode: 1, t: 6, ta: 28, tw: 38, rh: 55, pub: false}).okW'), J('xrcCalc({mode: 1, t: 2, ta: 28, tw: 30, rh: 55, pub: true}).okDiff')], [null, true, false]);
+}
+let tt;
+w.renderCalc('a19nat'); w.calcResult('a19nat'); tt = txt(w, 'xrc_results');
+check('evaporation mode shows Eq.(2) and Eq.(3) and only group 0 is visible', [tt.includes('المعادلة (2)'), tt.includes('4 × 10⁻⁵'), tt.includes('Public, schools'), doc.getElementById('xrc_g0').style.display === '', doc.getElementById('xrc_g1').style.display === 'none'], [true, true, true, true, true]);
+set('xrc_m', '1'); w.calcResult('a19nat'); tt = txt(w, 'xrc_results');
+check('design conditions mode shows Table 2 ranges', [tt.includes('الجدول 2'), tt.includes('24 to 29'), doc.getElementById('xrc_g1').style.display === ''], [true, true, true]);
+set('xrc_m', '2'); w.calcResult('a19nat'); tt = txt(w, 'xrc_results');
+check('air delivery mode shows 4 to 6 ach and 15 to 40 Pa', [tt.includes('4 to 6 ach'), tt.includes('15 to 40 Pa'), doc.getElementById('xrc_g2').style.display === ''], [true, true, true]);
+set('xrc_m', '3'); w.calcResult('a19nat'); tt = txt(w, 'xrc_results');
+check('surface temperature mode shows 16.2 °C and condensation', [tt.includes('16.2'), tt.includes('يحدث تكاثف'), doc.getElementById('xrc_g3').style.display === ''], [true, true, true]);
+}
+// ---------- part nfpa25i: NFPA 25-2014 chapters 6 to 13 ITM frequency tables and fire pump no-flow test rules 8.3 (read from the page images 2026-12-02) ----------
+{
+w = boot('sa'); doc = w.document;
+const J = x => JSON.parse(w.eval('JSON.stringify(' + x + ')'));
+const set = (id, val) => { w.document.getElementById(id).value = val; };
+{
+  check('eight tables 6.1.1.2 to 13.1.1.2 with 28, 15, 12, 32, 66, 66, 64, 49 rows as printed', J('XRD_T.map(t => t[1] + ":" + t[6].length).join(",")'), '6.1.1.2:28,7.1.1.2:15,8.1.1.2:12,9.1.1.2:32,10.1.1.2:66,11.1.1.2:66,12.1.2:64,13.1.1.2:49');
+  check('Table 6.1.1.2 (page 25-21): standpipe hydrostatic and flow tests every 5 years, hose test 5 years/3 years', [J('XRD_T[0][6][19]'), J('XRD_T[0][6][20][2]'), J('XRD_T[0][6][16][2]')], [['T', 'Hydrostatic test', '5 years', '6.3.2'], '5 years', '5 years/3 years']);
+  check('Table 7.1.1.2 (page 25-25): hose houses quarterly, monitor nozzles semiannually, piping flow test 5 years', [J('XRD_T[1][6][0][2]'), J('XRD_T[1][6][2][2]'), J('XRD_T[1][6][9][2]'), J('XRD_T[1][6][9][3]')], ['Quarterly', 'Semiannually', '5 years', '7.3.1']);
+  check('Table 9.1.1.2 (page 25-37): interior 3 years without corrosion protection and 5 years for all other tanks; water level alarms semiannually', [J('XRD_T[3][6][16][2]'), J('XRD_T[3][6][17][2]'), J('XRD_T[3][6][24][2]'), J('XRD_T[3][6][27][3]')], ['3 years', '5 years', 'Semiannually', '13.3.1.2.2.1']);
+  check('Table 13.1.1.2 (pages 25-54, 25-55): sealed control valves weekly, locked monthly, dry pipe full flow trip test 3 years', [J('XRD_T[7][6][0][2]'), J('XRD_T[7][6][1][2]'), J('XRD_T[7][6][39][1]'), J('XRD_T[7][6][39][2]')], ['Weekly', 'Monthly', 'Dry Pipe Valves/Quick-Opening Devices — Full flow trip test', '3 years']);
+  check('frequency wording in Arabic', [J('xrdAr("5 years/3 years")'), J('xrdAr("Annually and after each use")'), J('xrdAr("5–12 years")'), J('xrdAr("")'), J('xrdAr("See Chapter 13")')], ['كل 5 سنوات/كل 3 سنوات', 'سنويًا وبعد كل استخدام', 'كل 5 إلى 12 سنة', 'لا تواتر مطبوع — راجع المرجع', 'انظر Chapter 13']);
+  check('filtering: chapter 8 tests are four rows, chapter 7 maintenance four rows', [J('xrdCalc({mode: 0, ch: 2, k: "T"}).n'), J('xrdCalc({mode: 0, ch: 1, k: "M"}).n'), J('xrdCalc({mode: 0, ch: 6, k: "A"}).n')], [4, 4, 64]);
+  check('diesel without recirculation: weekly 8.3.1.1.1, 30 min run 8.3.2.4', [J('xrdCalc({mode: 1, drv: 1}).freq'), J('xrdCalc({mode: 1, drv: 1}).cl'), J('xrdCalc({mode: 1, drv: 1}).run')], ['أسبوعيًا', '8.3.1.1.1', 30]);
+  check('electric: none of the listed cases monthly 8.3.1.2.2; vertical turbine weekly 8.3.1.2.1(3); redundant pump monthly 8.3.1.2.3; run 10 min', [J('xrdCalc({mode: 1, drv: 0, cond: 0}).cl'), J('xrdCalc({mode: 1, drv: 0, cond: 3}).freq'), J('xrdCalc({mode: 1, drv: 0, cond: 3}).cl'), J('xrdCalc({mode: 1, drv: 0, cond: 3, red: 1}).cl'), J('xrdCalc({mode: 1, drv: 0}).run')], ['8.3.1.2.2', 'أسبوعيًا', '8.3.1.2.1(3)', '8.3.1.2.3', 10]);
+  check('recirculating pumps: diesel weekly per Table 8.1.1.2; electric not stated explicitly', [J('xrdCalc({mode: 1, drv: 1, rec: 1}).freq'), J('xrdCalc({mode: 1, drv: 0, rec: 1}).freq'), J('xrdCalc({mode: 1, drv: 1, rec: 1}).run')], ['أسبوعيًا', 'غير محدد صراحةً — الجدول 8.1.1.2 يحيل إلى 8.3.1.2', 30]);
+  check('risk analysis: 8.3.1.2.4 electric and 8.3.1.1.2 diesel', [J('xrdCalc({mode: 1, drv: 0, risk: 1}).cl'), J('xrdCalc({mode: 1, drv: 1, risk: 1}).cl')], ['8.3.1.2.4', '8.3.1.1.2']);
+}
+let tt;
+w.renderCalc('nfpa25i'); w.calcResult('nfpa25i'); tt = txt(w, 'xrd_results');
+check('default shows Table 6.1.1.2 with hydrostatic test every 5 years and only group 0 visible', [tt.includes('6.1.1.2'), tt.includes('Hydrostatic test'), tt.includes('كل 5 سنوات'), doc.getElementById('xrd_g0').style.display === '', doc.getElementById('xrd_g1').style.display === 'none'], [true, true, true, true, true]);
+set('xrd_ch', '7'); set('xrd_k', '2'); w.calcResult('nfpa25i'); tt = txt(w, 'xrd_results');
+check('chapter 13 tests show the full flow trip test and not the inspection rows', [tt.includes('Full flow trip test'), tt.includes('Sealed')], [true, false]);
+set('xrd_m', '1'); set('xrd_drv', '1'); w.calcResult('nfpa25i'); tt = txt(w, 'xrd_results');
+check('fire pump mode: diesel weekly and 30 min, group 1 visible', [tt.includes('8.3.1.1.1'), tt.includes('30 min'), doc.getElementById('xrd_g1').style.display === '', doc.getElementById('xrd_g0').style.display === 'none'], [true, true, true, true]);
+}
+// ---------- part a17hyd: ASME A17.1-2019/CSA B44:19 Part 3 hydraulic elevators — runby, relief valve, overspeed valve, plunger gripper, 8.2.8 factor of safety, wall thickness and plunger design, speed limits (read from the page images 2026-12-02) ----------
+{
+w = boot('sa'); doc = w.document;
+const J = x => JSON.parse(w.eval('JSON.stringify(' + x + ')'));
+const set = (id, val) => { w.document.getElementById(id).value = val; };
+{
+  check('printed limits: runby 75/150/600 mm between 0.50 and 1 m/s (3.4.2, 3.4.3 p.149); relief 150 %, centrifugal 135 %, hose 10x and 5x (3.19.4.2, 3.19.3.3.1 p.158)', [J('XRE_RUN'), J('XRE_P')], [{vLo: 0.5, vHi: 1, rLo: 75, rHi: 150, rMax: 600, cwAdd: 150}, {relief: 1.5, centrif: 1.35, hoseBurst: 10, hoseTest: 5}]);
+  check('overspeed valve 110 %-140 %, +0.3 m/s, 1.96-9.81 m/s2, 24.53 m/s2 for 0.04 s, FS 1.5x and 4.5 (3.19.4.7.4, 3.19.4.7.5 p.159); 8.2.8.5 F = 5.04/(E - 2.8) + 2.7, F >= 3, E >= 5 (p.301)', [J('XRE_OSV'), J('XRE_FS')], [{tripLo: 1.1, tripHi: 1.4, tripAdd: 0.3, aLo: 1.96, aHi: 9.81, aPeak: 24.53, tPeak: 0.04, fsMult: 1.5, fsMin: 4.5}, {a: 5.04, b: 2.8, c: 2.7, Fmin: 3, Emin: 5, pipeMin: 1.65}]);
+  check('runby minimum: 75 at 0.3 m/s, 112.5 at 0.75 m/s, 150 at 1.5 m/s', [J('xreRunMin(0.3)'), J('xreRunMin(0.75)'), J('xreRunMin(1.5)')], [75, 112.5, 150]);
+  check('runby check with counterweight: bottom 100 at 0.75 m/s is short (112.5), top 150 at 1 m/s ok; cw top min 100+50+150 = 300, cw bottom min 80+150 = 230', [J('(r => [r.bOk, r.tOk, r.cwTopMin, r.cwBotMin, r.cwTopOk, r.cwBotOk])(xreCalc({m: 0, vd: 0.75, vr: 1, bot: 100, top: 150, cw: true, stroke: 50, up: 80, cwTop: 300, cwBot: 200}))')], [[false, true, 300, 230, true, false]]);
+  check('relief: 3000 kPa -> 4500 max, 4600 fails; centrifugal 4000 <= 4050 needs no relief valve; hose 30000 / 15000', [J('(r => [r.reliefMax, r.reliefOk, r.noRelief, r.burstMin, r.testMin])(xreCalc({m: 1, p: 3000, pr: 4600, ps: 4000}))')], [[4500, false, true, 30000, 15000]]);
+  check('overspeed valve 0.5/0.5 m/s: trip 0.55-0.70; 1.0/1.0 m/s: 1.10-1.30 (cap rated + 0.3); E = 5 -> F = 4.990909, piping FS = 7.486', [J('(r => [+r.tLo.toFixed(3), +r.tHi.toFixed(3), r.tripOk])(xreCalc({m: 2, vd: 0.5, vr: 0.5, trip: 0.6, a: 5, ap: 20, tp: 0.02, E: 20}))')], [[0.55, 0.7, true]]);
+  check('overspeed cap and FS', [J('(r => [+r.tHi.toFixed(3), r.tripOk, r.aOk, r.peakOk, +r.F.toFixed(6), +r.fsPipe.toFixed(3)])(xreCalc({m: 2, vd: 1, vr: 1, trip: 1.35, a: 10, ap: 30, tp: 0.05, E: 5}))')], [[1.3, false, false, false, 4.990909, 7.486]]);
+  check('E = 20 gives F = 3 (formula 2.993 below the minimum 3) and piping FS 4.5', [J('(r => [r.F, r.fsPipe])(xreCalc({m: 2, vd: 0.5, vr: 0.5, trip: 0.6, a: 5, ap: 0, tp: 0, E: 20}))')], [[3, 4.5]]);
+  check('plunger gripper: 0.05g fails, 2.5g for 0.05 s fails; t/D = 0.05 -> Pmax = 36.25 MPa, 67 % = 24.2875', [J('(r => [r.aOk, r.peakOk, +r.pMax.toFixed(4), +r.p67.toFixed(4)])(xreCalc({m: 3, a: 0.05, ap: 2.5, tp: 0.05, t: 6, D: 120}))')], [[false, false, 36.25, 24.2875]]);
+  check('8.2.8 E = 20, Y.P. 240 MPa: S = 80000 kPa; cylinder 4000 kPa x 200 mm -> 5 mm; seamless pipe 114.3 mm, C 1.3 -> 4.1575 mm; 1.65 + C = 2.95', [J('(r => [r.S, +r.tCyl.toFixed(4), +r.tPipe.toFixed(4), +r.tPipeMin.toFixed(2), r.cylOk, r.pipeOk])(xreCalc({m: 4, E: 20, yp: 240, p: 4000, d: 200, C: 0, tc: 6, Dp: 114.3, e: 1, Cp: 1.3, tp: 4}))')], [[80000, 5, 4.1575, 2.95, true, false]]);
+  check('plunger L/R = 100: W/A = 6.033e7 Pa, A 3000 mm2 -> W = 180990 N; L/R = 150 (b): 29111111.1 Pa', [J('(r => [r.form, r.WA, +r.Wall.toFixed(1)])(xreCalc({m: 5, A: 3000, L: 5000, R: 50, guide: false, W: 100000, t: 8, D: 400}))'), J('(r => [r.form, +r.WA.toFixed(1)])(xreCalc({m: 5, A: 3000, L: 7500, R: 50, guide: false, W: 0, t: 8, D: 400}))')], [['a', 60330000, 180990], ['b', 29111111.1]]);
+  check('external pressure: t/D = 0.02 -> 918.4 kPa; t/D = 0.05 -> 6775 kPa; follower guide halves L', [J('+xreCalc({m: 5, A: 1, L: 1, R: 1, guide: false, W: 0, t: 8, D: 400}).pExt.toFixed(2)'), J('+xreCalc({m: 5, A: 1, L: 1, R: 1, guide: false, W: 0, t: 10, D: 200}).pExt.toFixed(2)'), J('xreCalc({m: 5, A: 1, L: 6000, R: 1, guide: true, W: 0, t: 1, D: 100}).L')], [918.4, 6775, 3000]);
+  check('speed limits: bumper at 0.3 not allowed, TSRD required at 0.5, anticreep 0.13 fails, lowering 0.1 ok, bulkhead 0.08 fails', [J('(r => [r.bumperOk, r.tsrd, r.creepOk, r.lowerOk, r.bhOk])(xreCalc({m: 6, vd: 0.3, vr: 0.5, vc: 0.13, vl: 0.1, vb: 0.08}))')], [[false, true, false, true, false]]);
+  check('overspeed valve piping elongation >= 20 (3.19.4.7.4 p.159): E = 20 ok; E = 10 fails, F = 5.04/7.2 + 2.7 = 3.4; E = 2 -> F not valid (NaN)', [J('(r => [r.Eok, +r.F.toFixed(4), +r.fsPipe.toFixed(4)])(xreCalc({m: 2, vd: 0.5, vr: 0.5, trip: 0.6, a: 5, ap: 0, tp: 0, E: 10}))'), J('xreCalc({m: 2, vd: 0.5, vr: 0.5, trip: 0.6, a: 5, ap: 0, tp: 0, E: 20}).Eok'), J('isNaN(xreCalc({m: 2, vd: 0.5, vr: 0.5, trip: 0.6, a: 5, ap: 0, tp: 0, E: 2}).F)')], [[false, 3.4, 5.1], true, true]);
+  check('8.2.8.4 1.65 + C: tp 4 >= 2.95 ok; tp 2 < 2.95 flagged', [J('xreCalc({m: 4, E: 20, yp: 240, p: 4000, d: 200, C: 0, tc: 6, Dp: 114.3, e: 1, Cp: 1.3, tp: 4}).pipeMinOk'), J('xreCalc({m: 4, E: 20, yp: 240, p: 4000, d: 200, C: 0, tc: 6, Dp: 114.3, e: 1, Cp: 1.3, tp: 2}).pipeMinOk')], [true, false]);
+}
+let tt;
+w.renderCalc('a17hyd'); w.calcResult('a17hyd'); tt = txt(w, 'xre_results');
+check('default mode is runby, shows 75.0 mm and 3.4.2.1, only group 0 visible', [tt.includes('3.4.2.1'), tt.includes('75.0 mm'), doc.getElementById('xre_g0').style.display === '', doc.getElementById('xre_g1').style.display === 'none'], [true, true, true, true]);
+set('xre_m', '1'); w.calcResult('a17hyd'); tt = txt(w, 'xre_results');
+check('relief mode shows 4500 kPa and 3.19.4.2.2', [tt.includes('4500 kPa'), tt.includes('3.19.4.2.2'), doc.getElementById('xre_g1').style.display === ''], [true, true, true]);
+set('xre_m', '4'); w.calcResult('a17hyd'); tt = txt(w, 'xre_results');
+check('8.2.8 mode shows S 80.0 MPa and cylinder 5.00 mm', [tt.includes('80.0 MPa'), tt.includes('5.00 mm'), doc.getElementById('xre_g4').style.display === '', doc.getElementById('xre_g0').style.display === 'none'], [true, true, true, true]);
+set('xre_m', '6'); w.calcResult('a17hyd'); tt = txt(w, 'xre_results');
+check('speed mode shows 3.26.3.1.1 and TSRD required', [tt.includes('3.26.3.1.1'), tt.includes('مطلوبة')], [true, true]);
+}
 console.log(fail ? `\n${fail} FAIL` : '\nall ok');
 if (errors.length) { console.log('jsdom errors:', errors.slice(0, 5)); fail++; }
 process.exit(fail ? 1 : 0);
