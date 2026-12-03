@@ -3758,6 +3758,155 @@ check('private residence mode shows the 224 mm top clearance and 5.3.1.3.1', [tt
 set('xrm_m', '3'); set('xrm_rp', '1'); set('xrm_sc', '1700'); w.calcResult('a17p5'); tt = txt(w, 'xrm_results');
 check('special purpose rack-and-pinion mode flags 1700 mm against 1625 mm', [tt.includes('5.7.13.2.1(a)'),tt.includes('غير مطابق'), doc.getElementById('xrm_g3').style.display === ''], [true, true, true]);
 }
+// ---------- part a19snd: ASHRAE Handbook—HVAC Applications 2023 (SI) Ch. 49 Noise and Vibration Control, Tables 1, 8, 9, 28, 47 (read from page images 2026-12-03) ----------
+{
+w = boot('sa'); doc = w.document;
+const J = x => JSON.parse(w.eval('JSON.stringify(' + x + ')'));
+const set = (id, val) => { w.document.getElementById(id).value = val; };
+{
+  check('Table 1 has 32 rows; teleconference rooms NC/RC 25, 30 dBA, 55 dBC; drama theaters 20/25/50; transitional areas 35/45/60 as printed on page 49.3', [J('XRN_T1.length'), J('XRN_T1[8].slice(2)').join(','), J('XRN_T1[13].slice(2)').join(','), J('XRN_T1[27].slice(2)').join(',')], [32, '25,30,55', '20,25,50', '35,45,60']);
+  check('Table 9 supply RC 25 = 1.8 m/s; return RC 35 = 3.0 m/s', [J('XRN_T9[0][2][4][1]'), J('XRN_T9[1][2][2][1]')], [1.8, 3]);
+  check('Table 28 has 12 diameters; 150 mm row 18,12,7,3,1; 1830 mm row 1,0,0,0,0', [J('XRN_T28.length'), J('XRN_T28[0][1]').join(','), J('XRN_T28[11][1]').join(',')], [12, '18,12,7,3,1', '1,0,0,0,0']);
+  check('Table 47 has 53 rows; cooling towers up to 300 rpm span up to 6 m: A, 4, 89 mm', [J('XRN_T47.length'), J('XRN_T47[19][4][1]').join(',')], [53, 'A,4,89']);
+  check('xrnCalc mode 0 office open-plan: NC/RC 40, 45 dBA, 65 dBC; measured 42 fails', (() => { const r = J('xrnCalc({mode:0, room:9, meas:42})'); return [r.nc, r.dba, r.dbc, r.ok, r.consult]; })(), [40, 45, 65, false, false]);
+  check('xrnCalc mode 2 supply RC 30: 2.2 m/s; 200 L/s through 0.1 m2 = 2.0 m/s ok; min area 0.2/2.2 = 0.0909 m2', (() => { const r = J('xrnCalc({mode:2, type:0, rc:30, q:200, af:0.1})'); return [r.v, +r.vAct.toFixed(3), r.ok, +r.afMin.toFixed(4)]; })(), [2.2, 2, true, 0.0909]);
+  check('Table 8 mode removed (duplicate of app duct sizing Fundamentals Table 12); no XRN_T8, no computed fpm, no Table 8 option', [J('typeof XRN_T8'), J('typeof XRN_MS_FPM'), J('xrnHTML()').indexOf('Table 8')], ['undefined', 'undefined', -1]);
+  check('xrnCalc mode 3 diameter 400 mm: ERL 10,5,2,1,0 dB', J('xrnCalc({mode:3, d:4})').erl.join(','), '10,5,2,1,0');
+  check('xrnCalc mode 4 centrifugal fan >=37 kW 501 and up, slab on grade: C, 3, 25.4 mm = 1.00 in; 38 mm provided ok', (() => { const r = J('xrnCalc({mode:4, eq:37, span:0, dprov:38})'); return [r.base, r.iso, r.defl, +r.deflIn.toFixed(2), r.ok]; })(), ['C', 3, 25.4, 1, true]);
+  check('xrnCalc mode 4 packaged rooftop on slab on grade has no printed cell', J('xrnCalc({mode:4, eq:49, span:0})').cell, null);
+}
+let tt;
+w.renderCalc('a19snd'); w.calcResult('a19snd'); tt = txt(w, 'xrn_results');
+check('default mode shows Table 1 first room NC/RC 30 and only group 0 visible', [tt.includes('Table 1'), tt.includes('NC/RC 30'), doc.getElementById('xrn_g0').style.display === '', doc.getElementById('xrn_g4').style.display === 'none'], [true, true, true, true]);
+set('xrn_m', '3'); set('xrn_d', '0'); w.calcResult('a19snd'); tt = txt(w, 'xrn_results');
+check('ERL mode shows 18 dB at 63 Hz for 150 mm', [tt.includes('Table 28'), tt.includes('18 dB'), doc.getElementById('xrn_g3').style.display === ''], [true, true, true]);
+set('xrn_m', '4'); set('xrn_eq', '19'); set('xrn_span', '1'); w.calcResult('a19snd'); tt = txt(w, 'xrn_results');
+check('isolation mode shows cooling tower 89 mm', [tt.includes('Table 47'), tt.includes('89'), doc.getElementById('xrn_g4').style.display === '', doc.getElementById('xrn_g0').style.display === 'none'], [true, true, true, true]);
+check('Table 8 duct velocity mode removed (already in the duct sizing calculator, Fundamentals Table 12)', [!!doc.querySelector('#xrn_m option[value="1"]'), doc.getElementById('xrn_g1')], [false, null]);
+}
+// ---------- part nf5000: NFPA 5000-2015 Table 7.4.1 allowable building height and area with 7.5.2, 7.6.2 increases and Table 7.4.1.4.4.1 airport traffic control towers (read from the page images 5000-98, 5000-99, 5000-102, 5000-103 on 2026-12-03) ----------
+{
+w = boot('sa'); doc = w.document;
+const J = x => JSON.parse(w.eval('JSON.stringify(' + x + ')'));
+const set = (id, val) => { w.document.getElementById(id).value = val; };
+{
+  check('Table 7.4.1 has 24 rows and the height row reads UL 420/400 180/160 ... 60/40 as printed on page 5000-98', [J('XRO_OCC.length'), J('XRO_HT.map(h => h.join("/")).join(",")')], [24, 'UL/UL,420/400,180/160,85/65,75/55,85/65,75/55,85/65,70/50,60/40']);
+  check('Business row: S stories, N stories and areas as printed', [J('XRO_OCC[4][2].join(",")'), J('XRO_OCC[4][3].join(",")'), J('XRO_OCC[4][4].join(",")')], ['UL,UL,12,6,5,6,5,6,4,3', 'UL,UL,11,5,4,5,4,5,3,2', 'UL,UL,UL,37500,23000,28500,19000,36000,18000,9000']);
+  check('storage low hazard areas and Protection Level 2 areas as printed (page 5000-98 and 5000-99)', [J('XRO_OCC[18][4].join(",")'), J('XRO_OCC[20][4].join(",")'), J('XRO_OCC[20][2].join(",")')], ['UL,UL,79000,39000,26000,39000,26000,38500,21000,13500', '21000,21000,16500,11000,7000,9500,7000,10500,7500,3000', 'UL,UL,3,2,1,2,1,2,1,1']);
+  check('Table 7.4.1.4.4.1 II (222) 240 ft / 73 m / 1500 ft² / 140 m²', [J('XRO_ATCT[2].join(",")')], ['II (222),240,73,1500,140']);
+  // business, II(111), NFPA 13, 3 stories, P 1000 ft, Ft 500 ft, Ww 30 ft: If = 100(0.5-0.25)30/30 = 25; Is = 200; Aa = 37500 x 3.25 = 121875
+  const r1 = J('xroCalc({mode:0, occ:4, type:3, spr:1, n:3, p:1000, ft:500, ww:30})');
+  check('business II(111) sprinklered: 6 stories, 85 ft, If 25, Is 200, Aa 121875 ft²', [r1.st, r1.hft, r1.if, r1.is, r1.aft], [6, 85, 25, 200, 121875]);
+  // business Ww 80 ft capped at 60 (7.6.2.1.3), all frontage: If = 100 x 0.75 x 60/30 = 150; one story: Is 300
+  const r2 = J('xroCalc({mode:0, occ:4, type:3, spr:1, n:1, p:400, ft:400, ww:80})');
+  check('business Ww capped at 60 ft: If 150, one story Is 300, Aa = 37500 x 5.5 = 206250', [r2.wwEff, r2.if, r2.is, r2.aft], [60, 150, 300, 206250]);
+  const r3 = J('xroCalc({mode:0, occ:15, type:3, spr:0, n:2, p:400, ft:400, ww:80})');
+  check('residential Ww capped at 30 ft: If 75, no sprinkler Is 0, Aa = 24000 x 1.75 = 42000, N 4 stories 65 ft', [r3.wwEff, r3.if, r3.is, r3.aft, r3.st, r3.hft], [30, 75, 0, 42000, 4, 65]);
+  const r4 = J('xroCalc({mode:0, occ:15, type:9, spr:2, n:3})');
+  const r5 = J('xroCalc({mode:0, occ:15, type:2, spr:2, n:3})');
+  const r5b = J('xroCalc({mode:0, occ:15, type:8, spr:2, n:3})');
+  check('7.5.2 NFPA 13R residential: V(000) 40+20 = 60 ft and 2+1 = 3 stories; II(222) 160+20 > 60 so N stays 160 ft / 11; V(111) 50+20 = 70 > 60 so N stays 50 ft / 3', [r4.hft, r4.st, r5.hft, r5.st, r5b.hft, r5b.st, r4.is], [60, 3, 160, 11, 50, 3, 0]);
+  // 7.6.2.1.3 indoor sports assembly: Ww 80 capped at 60, If = 100 x 0.75 x 2 = 150, Aa = 15500 x 2.5 = 38750; without the option Ww/30 ≤ 1.0: If 75, Aa = 15500 x 1.75 = 27125
+  const r9 = J('xroCalc({mode:0, occ:2, type:3, spr:0, n:1, p:400, ft:400, ww:80, sport:true})'), r9b = J('xroCalc({mode:0, occ:2, type:3, spr:0, n:1, p:400, ft:400, ww:80})');
+  check('7.6.2.1.3 indoor sports assembly Ww/30 ≤ 2.0', [r9.lim, r9.if, r9.aft, r9b.if, r9b.aft], [2, 150, 38750, 75, 27125]);
+  const r10 = J('xroCalc({mode:0, occ:21, type:2, spr:0, n:1})');
+  check('Protection Level 3 unsprinklered: stories and height NP', [r10.st, r10.hft, r10.hm], ['NP', 'NP', 'NP']);
+  const r6 = J('xroCalc({mode:0, occ:19, type:2, spr:1, n:1, p:100, ft:20})');
+  check('Protection Level 1 gets no sprinkler increase and frontage ≤ 25 % gives If 0: Aa = 16500', [r6.is, r6.if, r6.aft, r6.st], [0, 0, 16500, 1]);
+  const r7 = J('xroCalc({mode:0, occ:10, type:4, spr:0, n:1, a:100})');
+  check('health care unsprinklered is NP', [r7.st, r7.okSt], ['NP', false]);
+  const r8 = J('xroCalc({mode:0, occ:6, type:3, spr:2, n:4})');
+  check('7.4.1.4.3 small board and care with NFPA 13R up to 4 stories uses S values', [r8.st, r8.hft, r8.notes.join()], [5, 85, '7.4.1.4.3']);
+}
+let tt;
+w.renderCalc('nf5000'); w.calcResult('nf5000'); tt = txt(w, 'xro_results');
+check('default: business II(111) NFPA 13 shows 6 stories and 85 ft with the 7.6.2 note', [tt.includes('Business'), tt.includes('85 ft'), tt.includes('7.6.2'), doc.getElementById('xro_g0').style.display === '', doc.getElementById('xro_g1').style.display === 'none'], [true, true, true, true, true]);
+set('xro_o', '10'); set('xro_s', '0'); w.calcResult('nf5000'); tt = txt(w, 'xro_results');
+check('health care unsprinklered shows NP', [tt.includes('NP (غير مسموح)')], [true]);
+set('xro_m', '1'); set('xro_at', '2'); w.calcResult('nf5000'); tt = txt(w, 'xro_results');
+check('tower mode shows 73 m and 140 m² and only its group is visible', [tt.includes('73 m'), tt.includes('140 m²'), doc.getElementById('xro_g1').style.display === '', doc.getElementById('xro_g0').style.display === 'none'], [true, true, true, true]);
+}
+// ---------- part sbc602: SBC 602-CR-18 low-rise residential energy code (Table 5.2, 5.4.4, Tables 5.1A/5.1B, ch. 8, Tables 6.1/6.2, 9.3.1), read from the page images 2026-12-03 ----------
+{
+w = boot('sa'); doc = w.document;
+const J = x => JSON.parse(w.eval('JSON.stringify(' + x + ')'));
+const set = (id, val) => { w.document.getElementById(id).value = val; };
+{
+  check('Table 5.2 roof / mass wall / slab rows as printed on pp. 21-23', [J('XRP_T52[1].roof'), J('XRP_T52[2].wallA'), J('XRP_T52[3].roof'), J('XRP_T52[3].wallA'), J('XRP_T52[2].slab')], [[0.202, 5, 0.4, 2.5], [0.397, 2.5, 0.513, 1.95], [0.273, 3.5, 0.527, 1.8], [0.453, 2.3, 0.592, 1.7], [0.9, 2.6, 1.263, null]]);
+  check('fenestration and albedo tables', [J('XRP_FEN.vert'), J('XRP_FEN.sky'), J('XRP_ALB_R[2]'), J('XRP_ALB_U[3]')], [[2.668, 0.25, 3.695, null], [4.259, 0.35, 10.22, 0.35], [4.2, 4.2, 2.975, 2.8], [0.23, 0.24, 0.28, 0.55]]);
+  check('Table 8.1 rows f = 0.1, 0.4 and 1.0', [J('XRP_EFF[0]'), J('XRP_EFF[3]'), J('XRP_EFF[9]')], [[1, 0.79, null, null], [1, 0.92, 0.81, 0.2], [1, 1, 1, 1]]);
+  let r = J('xrpCalc({mode:0, zone:1, unc:false, el:"roof", val:0.21, R:0})');
+  check('zone 1 conditioned roof U 0.21 > 0.202 fails', [r.max, r.ok], [0.202, false]);
+  r = J('xrpCalc({mode:0, zone:1, unc:false, el:"roof", val:0.21, R:5})');
+  check('same roof with R-5 C.I. passes by the insulation column', [r.okA, r.okR, r.ok], [false, true, true]);
+  r = J('xrpCalc({mode:0, zone:2, unc:true, el:"wallB", val:5, R:0, framed:true})');
+  check('zone 2 unconditioned framed below-grade wall C-6.473 passes 5; R is NR', [r.max, r.minR, r.ok], [6.473, null, true]);
+  r = J('xrpCalc({mode:0, zone:2, unc:true, el:"wallB", val:5, R:0, framed:false})');
+  check('5.4.3.4: unframed below-grade wall cannot pass by C-factor alone', [r.okA, r.ok], [null, false]);
+  r = J('xrpCalc({mode:0, zone:1, unc:false, el:"roof", val:0, R:3})');
+  check('5.4.3: blank U is not compliance; R-3 < R-5 fails', [r.okA, r.okR, r.ok], [null, false, false]);
+  r = J('xrpCalc({mode:0, zone:1, unc:false, el:"roof", val:0.18, R:5.5, sri:40})');
+  check('5.3.4 SRI 40 < 50: U 0.202*0.875 = 0.17675, R 5*1.15 = 5.75; 0.18 and R-5.5 fail', [+r.max.toFixed(5), +r.minR.toFixed(4), r.ok], [0.17675, 5.75, false]);
+  r = J('xrpCalc({mode:0, zone:1, unc:false, el:"roof", val:0.18, R:0, sri:50})');
+  check('SRI 50 is not less than 50: no adjustment', [r.max, r.ok], [0.202, true]);
+  r = J('xrpCalc({mode:3, A:200, N:5, f:0.15, tc:8, kv:0, kq:0})');
+  check('f 0.15, Tcyc 8 h: eps of row 0.1 = 0.79; Qf = 27.5/(0.79*0.15) = 232.07', [r.eps, +r.Qf.toFixed(2)], [0.79, 232.07]);
+  r = J('xrpCalc({mode:3, A:200, N:5, f:0.05, tc:4, kv:0, kq:0})');
+  check('8.3.3: f below 0.1 not allowed', [r.fLow, r.Qf], [true, null]);
+  r = J('xrpCalc({mode:1, zone:1, unc:false, wall:200, glz:50, u:2.5, shgc:0.4, pf:0.5, ext:30, mash:0, roof:100, sky:2, su:4, ss:0.3, ach:3})');
+  check('WWR exactly 25 % fails (less than 25 %), SHGC exempt by PF 0.5 + 30 cm, skylight 2 % ok', [r.wwr, r.okWWR, r.pfEx, r.okS, r.skr, r.okSKY], [25, false, true, true, 2, true]);
+  r = J('xrpCalc({mode:1, zone:1, unc:false, wall:200, glz:40, u:2.5, shgc:0.4, pf:0, ext:0, mash:0.5, roof:100, sky:0, su:0, ss:0, ach:0})');
+  check('mashrabiya 0.5 x 0.4 = 0.20 <= 0.25 passes', [r.shgcEff, r.okS, r.ok], [0.2, true, true]);
+  r = J('xrpCalc({mode:2, zone:1, attic:false, steel:true, R:2.6, U:0})');
+  check('albedo zone 1 no attic steel needs R-2.625: 2.6 fails', [r.minR, r.maxU, r.ok], [2.625, 0.62, false]);
+  r = J('xrpCalc({mode:3, A:200, N:5, f:0.5, tc:24, kv:36, kq:40})');
+  check('Qr = 0.05*200 + 3.5*5 = 27.5; Qf = 27.5/(0.52*0.5) = 105.77; 5 ach of 36 m3 = 50 L/s; 40 L/s = 4 ach -> hood', [r.Qr, +r.Qf.toFixed(2), r.eps, +r.kCon.toFixed(2), r.hoodReq], [27.5, 105.77, 0.52, 50, true]);
+  r = J('xrpCalc({mode:3, A:100, N:2, f:0.2, tc:24, kv:0, kq:0})');
+  check('f 0.2 with a 24 h cycle is not allowed', [r.Qf], [null]);
+  r = J('xrpCalc({mode:4, dn:25, loc:"con", dt:1, area:150, inst:1600})');
+  check('pipe 25 mm -> 25 mm; conditioned exhaust -> B; 10*150 = 1500 W < 1600 fails', [r.pipe, r.seal, r.allow, r.okL], [25, 'B', 1500, false]);
+}
+let tt;
+w.renderCalc('sbc602'); w.calcResult('sbc602'); tt = txt(w, 'xrp_results');
+check('default roof zone 1 shows U-0.202 and R-5', [tt.includes('U-0.202'), tt.includes('R-5'), doc.getElementById('xrp_g0').style.display === '', doc.getElementById('xrp_g1').style.display === 'none'], [true, true, true, true]);
+set('xrp_m', '3'); w.calcResult('sbc602'); tt = txt(w, 'xrp_results');
+check('ventilation mode: 0.05*200 + 3.5*5 = 27.50 L/s', [tt.includes('27.5'), tt.includes('8.1a'), doc.getElementById('xrp_g3').style.display === ''], [true, true, true]);
+set('xrp_m', '2'); set('xrp_z', '3'); w.calcResult('sbc602'); tt = txt(w, 'xrp_results');
+check('albedo zone 3 attic wood R-4.725 and U-0.23', [tt.includes('R-4.725'), tt.includes('U-0.23')], [true, true]);
+set('xrp_m', '4'); w.calcResult('sbc602'); tt = txt(w, 'xrp_results');
+check('pipe/duct/lighting mode', [tt.includes('13 mm'), tt.includes('R-1.4'), doc.getElementById('xrp_g4').style.display === ''], [true, true, true]);
+}
+// ---------- part egymg: Egyptian code 301/4 (2008) ch.4 medical gas systems — oxygen Table 4-1 diversity + Table 4-2 pipe loss, N2O Table 4-3, oxygen source 4/5/1 (read from the page images 2026-12-03) ----------
+{
+w = boot('sa'); doc = w.document;
+const J = x => JSON.parse(w.eval('JSON.stringify(' + x + ')'));
+const set = (id, val) => { w.document.getElementById(id).value = val; };
+{
+  check('Table 4-2 has 9 sizes; 1/2 in row 500 L/min = 3.92, 1 in row 1000 = 0.42, 4 in row 50000 = 0.92 (p.115)', [J('XRQ_DP.length'), J('XRQ_DP[0][9]'), J('XRQ_DP[2][4]'), J('XRQ_DP[8][5]')], [9, [500, 3.92], [1000, 0.42], [50000, 0.92]]);
+  check('3/4 in cells 1000 = 0.80 and 1500 = 1.05 kept as printed and flagged', [J('XRQ_DP[1][8]'), J('XRQ_DP[1][10]'), J('XRQ_DP[1][9]')], [[1000, 0.8, 1], [1500, 1.05, 1], [1250, 2.81]]);
+  check('Table 4-1 diversity bands (p.113)', [J('XRQ_REC.map(b => b[2])'), J('XRQ_GEN.map(b => b[2])')], [[100, 60, 50, 45], [100, 75, 50, 33, 25]]);
+  check('Table 4-3 N2O flows (p.116)', J('XRQ_N2O.map(x => x[1])'), [30, 20, 15, 20, 20, 15, 15]);
+  const r = J('xrqCalc({m:0,nor:3,qorAdd:30,nrec:14,qrec:20,nicu:6,qicu:20,ngen:25,qgen:20,sz:2,L:60,riser:false})');
+  // OR 50+2x30=110; recovery 8+4x0.6+2x0.5=11.4 -> 228; ICU 120; general 3+6.75+4+5x0.33=15.4 -> 308; total 766
+  check('oxygen demand 766 L/min, 1 in uses row 1000 = 0.42 psi/100 ft, 60 m = 196.85 ft -> 0.827 psi; suggested 1 in', [r.qor, +r.qrec.toFixed(6), r.qicu, +r.qgen.toFixed(6), +r.q.toFixed(6), r.row, +r.dp.toFixed(3), r.okRate, r.okFar, r.okMin, r.sug], [110, 228, 120, 308, 766, [1000, 0.42], 0.827, true, true, true, 2]);
+  const r2 = J('xrqCalc({m:0,nor:1,qorAdd:30,nrec:0,qrec:20,nicu:0,qicu:20,ngen:0,qgen:20,sz:0,L:10,riser:true})');
+  check('one OR = 50 L/min, 1/2 in row 50 = 0.04 but below 3/4 in riser minimum', [r2.q, r2.rate, r2.okMin, r2.sug], [50, 0.04, false, 1]);
+  const r5 = J('xrqCalc({m:0,nor:1,qorAdd:30,nerd:4,qerd:20,nrec:0,qrec:20,nicu:0,qicu:20,ngen:0,qgen:20,sz:2,L:30,riser:false})');
+  // 50 + 4x20x100% = 130; 1 in row 300 = 0.04
+  check('emergency/delivery 4 outlets x 20 at 100% added: 50+80 = 130 L/min', [r5.qerd, r5.q, r5.rate], [80, 130, 0.04]);
+  const r3 = J('xrqCalc({m:1,nor:2,ndel:1,ner:0,npl:0,nden:1})');
+  check('N2O 2 ORs + 1 delivery + 1 dental = 30+20+20+15 = 85 L/min', r3.q, 85);
+  const r4 = J('xrqCalc({m:2,beds:200,out:150})');
+  check('200 beds: 100000 ft3/month = 2831.68 m3; cylinders 200 + 400; >100 outlets -> bulk tank', [r4.bulk, r4.monthFt3, +r4.monthM3.toFixed(2), r4.cylMain, r4.cylRes, J('xrqCalc({m:2,beds:10,out:100}).bulk')], [true, 100000, 2831.68, 200, 400, false]);
+}
+let tt;
+w.renderCalc('egymg'); w.calcResult('egymg'); tt = txt(w, 'xrq_results');
+check('oxygen mode shows 766 L/min and 0.42 psi, group 0 visible', [tt.includes('766'), tt.includes('0.42'), doc.getElementById('xrq_g0').style.display === '', doc.getElementById('xrq_g1').style.display === 'none'], [true, true, true, true]);
+set('xrq_m', '1'); w.calcResult('egymg'); tt = txt(w, 'xrq_results');
+check('N2O mode shows 85 L/min', [tt.includes('85'), tt.includes('4-3'), doc.getElementById('xrq_g1').style.display === ''], [true, true, true]);
+set('xrq_m', '2'); w.calcResult('egymg'); tt = txt(w, 'xrq_results');
+check('source mode shows bulk tank and 100000 ft3', [tt.includes('خزان مركزي'), tt.includes('244'), doc.getElementById('xrq_g2').style.display === ''], [true, true, true]);
+}
 console.log(fail ? `\n${fail} FAIL` : '\nall ok');
 if (errors.length) { console.log('jsdom errors:', errors.slice(0, 5)); fail++; }
 process.exit(fail ? 1 : 0);
