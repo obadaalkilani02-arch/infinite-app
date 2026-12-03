@@ -3526,6 +3526,117 @@ check('8.2.8 mode shows S 80.0 MPa and cylinder 5.00 mm', [tt.includes('80.0 MPa
 set('xre_m', '6'); w.calcResult('a17hyd'); tt = txt(w, 'xre_results');
 check('speed mode shows 3.26.3.1.1 and TSRD required', [tt.includes('3.26.3.1.1'), tt.includes('مطلوبة')], [true, true]);
 }
+// ---------- part nec517: NEC 2008 Article 517 health care facilities — bed location receptacles/circuits (517.18, 517.19), line isolation monitor (517.160(B)), essential electrical system transfer switches and 10 s restoration (517.30 to 517.45), read from the page images 2026-12-03 ----------
+{
+w = boot('sa'); doc = w.document;
+const J = x => JSON.parse(w.eval('JSON.stringify(' + x + ')'));
+const set = (id, val) => { w.document.getElementById(id).value = val; };
+{
+  check('printed minimum receptacles: four general care 517.18(B), six critical care 517.19(B)(1) (page 70-429)', [J('XRF_BED.gen.minRec'), J('XRF_BED.crit.minRec'), J('XRF_BED.gen.minCirc'), J('XRF_BED.crit.minCirc')], [4, 6, 2, 2]);
+  check('LIM values 5 mA, 3.7 mA, 35 %, 50 %, 1 mA, twice, 5 ms (pages 70-442, 70-443)', [J('XRF_LIM.alarmMA'), J('XRF_LIM.faultNoAlarmMA'), J('XRF_LIM.lowFaultPct'), J('XRF_LIM.lowMonPct'), J('XRF_LIM.monitorMA'), J('XRF_LIM.lowZFactor'), J('XRF_LIM.lowZms')], [5, 3.7, 35, 50, 1, 2, 5]);
+  check('EES 10 s and 150 kVA (517.31, 517.30(B)(4), 517.34 Exception)', [J('XRF_EES.restoreS'), J('XRF_EES.oneAtsKVA'), J('XRF_EES.noTimeLagKVA')], [10, 150, 150]);
+  check('general care bed with 4 receptacles, 1 emergency + 1 normal circuit, 1 panel passes', J('xrfCalc({m:0,crit:false,rec:4,em:1,nor:1,panels:1,emOnly:0})').ok, true);
+  check('critical care bed with 4 receptacles fails the six-receptacle minimum', [J('xrfCalc({m:0,crit:true,rec:4,em:1,nor:1,panels:1,emOnly:1}).recOk'), J('xrfCalc({m:0,crit:true,rec:6,em:1,nor:1,panels:1,emOnly:1,recSup:1}).ok')], [false, true]);
+  check('no normal circuit fails unless two transfer switches; two normal panels fail', [J('xrfCalc({m:0,crit:false,rec:4,em:2,nor:0,panels:0}).circOk'), J('xrfCalc({m:0,crit:false,rec:4,em:2,nor:0,panels:0,twoTS:true}).circOk'), J('xrfCalc({m:0,crit:false,rec:4,em:1,nor:2,panels:2}).panelOk')], [false, true, false]);
+  check('critical care needs one emergency circuit serving only that bed', J('xrfCalc({m:0,crit:true,rec:6,em:1,nor:1,panels:1,emOnly:0}).ok'), false);
+  check('crit: exceptions of 517.18 do not apply; 517.19(B)(1) needs one receptacle on normal or other-TS emergency', [J('xrfCalc({m:0,crit:true,rec:0,em:1,nor:1,panels:1,emOnly:1,recSup:1,exRec:true}).recOk'), J('xrfCalc({m:0,crit:true,rec:6,em:0,nor:0,panels:0,emOnly:1,recSup:1,exCirc:true}).circOk'), J('xrfCalc({m:0,crit:true,rec:6,em:1,nor:1,panels:1,emOnly:1,recSup:0}).ok'), J('xrfCalc({m:0,crit:false,rec:0,em:0,nor:0,panels:0,exRec:true,exCirc:true}).ok')], [false, false, false, true]);
+  check('LIM std: no monitor hazard limit, internal 1 mA; T=8 flagged and taken as 5', [J('xrfCalc({m:1,T:5,I:1,mon:3}).monOk'), J('xrfCalc({m:1,T:5,I:1,mon:3}).internalMA'), J('xrfCalc({m:1,T:8,I:6,mon:0}).Tover'), J('xrfCalc({m:1,T:8,I:6,mon:0}).T')], [true, 1, true, 5]);
+  check('nursing home with life-support patients 517.40(B): hospital rules, 500 kVA needs 3 ATS', [J('xrfCalc({m:2,fac:4,kva:500,ats:3,t:9}).hosp'), J('xrfCalc({m:2,fac:4,kva:500,ats:3,t:9}).minATS')], [true, 3]);
+  check('LIM standard 5 mA: 4.9 mA no alarm, 5 mA alarm, fault 3.7, internal 1 mA, low-Z 10 mA', [J('xrfCalc({m:1,T:5,I:4.9,mon:1}).alarm'), J('xrfCalc({m:1,T:5,I:5,mon:1}).alarm'), J('xrfCalc({m:1,T:5,I:5,mon:1}).faultMin'), J('xrfCalc({m:1,T:5,I:5,mon:1}).internalMA'), J('xrfCalc({m:1,T:5,I:5,mon:1}).lowZmax')], [false, true, 3.7, 1, 10]);
+  check('LIM lower threshold 2 mA: fault not less than 0.35 x 2 = 0.7 mA, monitor not more than 0.5 x 2 = 1 mA', [J('xrfCalc({m:1,T:2,I:1,mon:1.2}).faultMin'), J('xrfCalc({m:1,T:2,I:1,mon:1.2}).monMax'), J('xrfCalc({m:1,T:2,I:1,mon:1.2}).monOk'), J('xrfCalc({m:1,T:2,I:1,mon:1.2}).std')], [0.7, 1, false, false]);
+  check('hospital 120 kVA: one ATS permitted, time lag may be deleted; 8 s ok', [J('xrfCalc({m:2,fac:0,kva:120,ats:1,t:8}).minATS'), J('xrfCalc({m:2,fac:0,kva:120,ats:1,t:8}).noLag'), J('xrfCalc({m:2,fac:0,kva:120,ats:1,t:8}).ok')], [1, true, true]);
+  check('hospital 150 kVA: one ATS still permitted but time lag not deletable (under 150); 500 kVA needs 3; 12 s fails', [J('xrfCalc({m:2,fac:0,kva:150,ats:1,t:8}).minATS'), J('xrfCalc({m:2,fac:0,kva:150,ats:1,t:8}).noLag'), J('xrfCalc({m:2,fac:0,kva:500,ats:2,t:8}).minATS'), J('xrfCalc({m:2,fac:0,kva:500,ats:2,t:8}).atsOk'), J('xrfCalc({m:2,fac:0,kva:100,ats:1,t:12}).tOk')], [1, false, 3, false, false]);
+  check('nursing home 300 kVA needs 2 ATS; other facility without critical care is battery or generator', [J('xrfCalc({m:2,fac:1,kva:300,ats:2,t:10}).minATS'), J('xrfCalc({m:2,fac:1,kva:300,ats:2,t:10}).ok'), J('xrfCalc({m:2,fac:3}).batt')], [2, true, true]);
+}
+let tt;
+w.renderCalc('nec517'); set('xrf_m', '0'); set('xrf_care', '1'); set('xrf_rec', '4'); w.calcResult('nec517'); tt = txt(w, 'xrf_results');
+check('critical care mode shows 6 and 517.19, only group 0 visible', [tt.includes('517.19'), tt.includes('✘'), doc.getElementById('xrf_g0').style.display === '', doc.getElementById('xrf_g1').style.display === 'none'], [true, true, true, true]);
+set('xrf_m', '1'); set('xrf_T', '5'); set('xrf_I', '6'); w.calcResult('nec517'); tt = txt(w, 'xrf_results');
+check('LIM mode alarms at 6 mA and cites 3.7 mA', [tt.includes('ALARM'), tt.includes('3.7'), tt.includes('517.160'), doc.getElementById('xrf_g1').style.display === ''], [true, true, true, true]);
+set('xrf_m', '2'); set('xrf_fac', '0'); set('xrf_kva', '500'); set('xrf_ats', '3'); set('xrf_t', '9'); w.calcResult('nec517'); tt = txt(w, 'xrf_results');
+check('EES mode: hospital 500 kVA with 3 ATS, 9 s, time lag not deletable', [tt.includes('517.31'), tt.includes('غير مسموح'), tt.includes('✘'), doc.getElementById('xrf_g2').style.display === '', doc.getElementById('xrf_g0').style.display === 'none'], [true, true, false, true, true]);
+}
+// ---------- part a19lab: ASHRAE HVAC Applications 2023 (SI) Chapter 17 Laboratories — fume hood exhaust, disturbance velocity, air change rates, pressurization levels, stack height and dilution criterion, gas cylinder closets (pages 17.4, 17.5, 17.8, 17.13, 17.14 read from the page images) ----------
+{
+w = boot('sa'); doc = w.document;
+const J = x => JSON.parse(w.eval('JSON.stringify(' + x + ')'));
+const set = (id, val) => { w.document.getElementById(id).value = val; };
+{
+  check('printed constants: 4 to 12 ach, >10 Pa direct, 2 to 10 Pa tracking, 3 m stack, 7.5 L/s and 3 mg/kg, 5 L/(s·m²) and 52 °C, 30 to 40%', [J('XRG.ACH'), J('XRG.DP_DIRECT'), J('XRG.DP_TRACK'), J('XRG.STACK_MIN'), J('XRG.REL'), J('XRG.LIM'), J('XRG.CLOSET'), J('XRG.CLOSET_T'), J('XRG.HP_LESS')], [[4, 12], 10, [2, 10], 3, 7.5, 3, 5, 52, [30, 40]]);
+  check('printed disturbance examples on page 17.5: 0.5 → 0.25 and 0.3 → 0.15 m/s', J('XRG.DIST_EX.map(x => [x[0], x[1]])'), [[0.5, 0.25], [0.3, 0.15]]);
+  const a = J('xrgCalc({m:0, w:1.5, h:0.45, vf:0.5, n:2, vd:0.2})');
+  check('hood: 1.5 × 0.45 = 0.675 m², 0.5 m/s → 337.5 L/s, two hoods 675 L/s, max disturbance 0.25, preferred 0.1667', [+a.A.toFixed(3), +a.q.toFixed(1), +a.qt.toFixed(1), a.dmax, +a.dpref.toFixed(4), a.okD, a.prefD], [0.675, 337.5, 675, 0.25, 0.1667, true, false]);
+  const b = J('xrgCalc({m:0, w:1, h:1, vf:0.3, n:1, vd:0.15})');
+  check('face velocity 0.3 m/s tolerates 0.15 m/s as printed', [b.dmax, b.okD], [0.15, true]);
+  const c = J('xrgCalc({m:1, a:60, h:3, ach:8, qh:340, qc:0, dp:5})');
+  check('lab 180 m³ at 8 ach = 400 L/s governs over 340 L/s hood exhaust; 5 Pa → flow tracking', [c.V, +c.qAch.toFixed(1), c.gov[0], +c.achHood.toFixed(2), c.inRange, c.ctl], [180, 400, 'ach', 6.8, true, 'track']);
+  const d = J('xrgCalc({m:1, a:60, h:3, ach:14, qh:900, qc:0, dp:12})');
+  check('14 ach is outside 4 to 12, hood exhaust 900 L/s governs, 12 Pa → direct', [d.inRange, d.gov[0], d.ctl, +d.achTot.toFixed(1)], [false, 'exh', 'direct', 18]);
+  const e = J('xrgCalc({m:2, q:500, hs:2.5})'), f = J('xrgCalc({m:2, q:5000, hs:3})');
+  check('printed dilution examples: 500 L/s → 15 000 mg/kg and 1:5000; 5000 L/s → 1500 mg/kg and 1:500; 2.5 m stack fails', [Math.round(e.ce), Math.round(e.D), e.okH, Math.round(f.ce), Math.round(f.D), f.okH], [15000, 5000, false, 1500, 500, true]);
+  const g = J('xrgCalc({m:3, a:4, t:55})');
+  check('closet 4 m² × 5 = 20 L/s; 55 °C exceeds 52 °C', [g.q, g.okT], [20, false]);
+  const g2 = J('xrgCalc({m:3, a:2, t:52})');
+  check('closet 2 m² × 5 = 10 L/s; 52 °C (125°F) is at the limit, ok', [g2.q, g2.okT], [10, true]);
+}
+let tt;
+w.renderCalc('a19lab'); w.calcResult('a19lab'); tt = txt(w, 'xrg_results');
+check('hood mode shows 338 L/s and 17.13, only group 0 visible', [tt.includes('338 L/s'), tt.includes('17.13'), doc.getElementById('xrg_g0').style.display === '', doc.getElementById('xrg_g1').style.display === 'none'], [true, true, true, true]);
+set('xrg_m', '1'); w.calcResult('a19lab'); tt = txt(w, 'xrg_results');
+check('ventilation mode: 400 L/s governed by ach', [tt.includes('400 L/s'), tt.includes('الحد الأدنى للتهوية'), doc.getElementById('xrg_g1').style.display === ''], [true, true, true]);
+set('xrg_m', '2'); w.calcResult('a19lab'); tt = txt(w, 'xrg_results');
+check('stack mode: 1500 mg/kg and 1:500', [tt.includes('1500 mg/kg'), tt.includes('1:500'), tt.includes('17.14')], [true, true, true]);
+set('xrg_m', '3'); w.calcResult('a19lab'); tt = txt(w, 'xrg_results');
+check('closet mode: 20 L/s', [tt.includes('20 L/s'), doc.getElementById('xrg_g3').style.display === '', doc.getElementById('xrg_g0').style.display === 'none'], [true, true, true]);
+}
+// ---------- part nfpa820: NFPA 820-2016 Table 4.2.2 collection systems (classification, ventilation code, materials, fire protection) with airflow from volume per 9.3.1 (read from page images 10787-10791 and 10809, 2026-12-03) ----------
+{
+w = boot('sa'); doc = w.document;
+const J = x => JSON.parse(w.eval('JSON.stringify(' + x + ')'));
+const set = (id, val) => { w.document.getElementById(id).value = val; };
+{
+  check('Table 4.2.2 has 64 row-lines (rows 1 to 38); rows 2, 6 and 7 are out of scope; row 38 points to Table 5.2.2', [J('XRH_T.length'), J('XRH_T.filter(t => t[3] === "OUT").map(t => t[0]).join(",")'), J('XRH_T[XRH_T.length - 1][3]')], [64, "2,6,7", "REF"]);
+  check('ventilation codes as printed in the note on page 820-15: B 12 ach, C 6 ach', [J('XRH_ACH.B'), J('XRH_ACH.C'), J('XRH_V.A'), J('XRH_V.D')], [12, 6, 'No ventilation or ventilated at less than 12 air changes per hour', 'No ventilation or ventilated at less than six air changes per hour']);
+  check('row 16a wet well: A, Division 1, CGD required if mechanically ventilated; row 16b: B, Division 2, CGD', [J('XRH_T[21].slice(0, 2).concat([XRH_T[21][4], XRH_T[21][6]])'), J('XRH_T[21][8].startsWith("CGD required if")'), J('XRH_T[22].slice(4, 9)')], [['16', 'a', 'A', 'Division 1'], true, ['B', 'Entire room or space', 'Division 2', 'NC, LC, or LFS', 'CGD']]);
+  check('row 19a abovegrade pumping station not separated: A, Division 1, NC, FE; row 20b odor control within 0.9 m: C, Division 2, CGD and FDS', [J('XRH_T.find(t => t[0] === "19" && t[1] === "a").slice(4, 9).filter((x, i) => i !== 1)'), J('XRH_T.find(t => t[0] === "20" && t[1] === "b")[6]'), J('XRH_T.find(t => t[0] === "20" && t[1] === "b")[8]')], [['A', 'Division 1', 'NC', 'FE'], 'Division 2', 'CGD and FDS']);
+  check('row 14a sanitary sewer NNV Division 1; row 29b extent printed blank', [J('XRH_T[17].slice(4, 7)'), J('XRH_T.find(t => t[0] === "29" && t[1] === "b")[5]')], [['NNV', 'Inside of sewer', 'Division 1'], '']);
+  check('row 16b with V = 200 m3: Q = 2400 m3/h = 40 m3/min = 1412.6 cfm; 50 % low rate 1200 m3/h', [J('xrhCalc({mode:0,row:22,vol:200}).flow.m3h'), J('xrhCalc({mode:0,row:22,vol:200}).flow.m3min'), J('Math.round(xrhCalc({mode:0,row:22,vol:200}).flow.cfm * 10) / 10'), J('xrhCalc({mode:0,row:22,vol:200}).low.m3h')], [2400, 40, 1412.6, 1200]);
+  check('row 12b dry well (C) with V = 100 m3: Q = 600 m3/h; row 12a (D) is not continuous', [J('xrhCalc({mode:0,row:15,vol:100}).flow.m3h'), J('xrhCalc({mode:0,row:14,vol:100}).continuous'), J('xrhCalc({mode:0,row:14,vol:100}).cls')], [600, false, 'Division 2']);
+  check('check mode: V = 200 m3 and Q = 1500 m3/h give 7.5 ach, meets C not B; Q = 2400 gives B', [J('xrhCalc({mode:1,vol:200,q:1500}).ach'), J('xrhCalc({mode:1,vol:200,q:1500}).code'), J('xrhCalc({mode:1,vol:200,q:2400}).code'), J('xrhCalc({mode:1,vol:200,q:1000}).code')], [7.5, 'C/A', 'B', 'A/D']);
+}
+let tt;
+w.renderCalc('nfpa820'); w.calcResult('nfpa820'); tt = txt(w, 'xrh_results');
+check('default row 16a shows Division 1, A and CGD, and only group 0 is visible', [tt.includes('Division 1'), tt.includes('CGD required'), tt.includes('< 12 ach'), doc.getElementById('xrh_g0').style.display === '', doc.getElementById('xrh_g1').style.display === 'none'], [true, true, true, true, true]);
+set('xrh_r', '22'); set('xrh_v', '200'); w.calcResult('nfpa820'); tt = txt(w, 'xrh_results');
+check('row 16b with 200 m3 shows 2400 m3/h and 1200 m3/h', [tt.includes('2400 m³/h'), tt.includes('1200 m³/h'), tt.includes('9.1.1.4'), tt.includes('Division 2')], [true, true, true, true]);
+set('xrh_r', '1'); w.calcResult('nfpa820'); tt = txt(w, 'xrh_results');
+check('row 2 industrial sewer is out of scope', [tt.includes('Not included within the scope')], [true]);
+set('xrh_m', '1'); set('xrh_v1', '200'); set('xrh_q', '1500'); w.calcResult('nfpa820'); tt = txt(w, 'xrh_results');
+check('check mode shows 7.50 ach and code C, group 1 visible', [tt.includes('7.50 ach'), tt.includes('Continuously ventilated at six'), tt.includes('C/A'), tt.includes('السطر A لأنه أقل من 12'), doc.getElementById('xrh_g1').style.display === '', doc.getElementById('xrh_g0').style.display === 'none'], [true, true, true, true, true, true]);
+}
+// ---------- part nfpa2h: NFPA 2-2016 hydrogen separation distances (Tables 7.3.2.3.1.1(a)/(b)/(c), ; LH2 and MAQ modes removed as NFPA 55 duplicates), read from the page images 2026-12-03 ----------
+{
+w = boot('sa'); doc = w.document;
+const J = x => JSON.parse(w.eval('JSON.stringify(' + x + ')'));
+const set = (id, val) => { w.document.getElementById(id).value = val; };
+{
+  check('Table (b) has 20 rows to d = 53.3 mm and Table (c) 19 rows to 50.8 mm (pages 2-43, 2-44)', [J('XRI_TB[0].length'), J('XRI_TB[1].length'), J('XRI_TB[2].length'), J('XRI_TB[3].length'), J('XRI_TB[1][19]'), J('XRI_TB[3][18]')], [20, 20, 19, 19, [2.1, 53.3, 39, 129, 22, 73, 16, 54], [2.0, 50.8, 74, 241, 46, 149, 31, 100]]);
+  check('Table (a) typical values: >15-250 psig 12/6/5 m, >7500 psig 10/5/4 m (page 2-42)', [J('XRI_TA[0].g'), J('XRI_TA[3].g'), J('XRI_TA[2].d')], [[[12, 40], [6, 20], [5, 17]], [[10, 34], [5, 16], [4, 14]], 7.31]);
+  const r0 = J('xriCalc({mode: 0, kpa: 20000, d: 20, grp: 0})');
+  check('20,000 kPa, d = 20 mm, Group 1: class >250-3000, interpolate 13 + 0.88*2 = 14.76 m and 43 + 0.88*6 = 48.28 ft; equation 0.738*20 = 14.76 m, 48 ft', [r0.pc, r0.m.toFixed(2), r0.ft.toFixed(2), r0.eqM.toFixed(2), r0.eqFt, r0.misprint], [1, '14.76', '48.28', '14.76', 48, false]);
+  const r1 = J('xriCalc({mode: 0, kpa: 80000, d: 60, grp: 1})');
+  check('d = 60 mm is outside Table (c); Group 2 above 7500 psig is flagged as the printed-equation misprint', [r1.pc, r1.inTable, r1.misprint, r1.eqM.toFixed(2)], [3, false, true, '86.88']);
+  check('pressure 100 kPa (below 15 psig) is outside the tables', [J('xriCalc({mode: 0, kpa: 100, d: 20, grp: 0}).ok')], [false]);
+  const r2 = J('xriCalc({mode: 1, kpa: 60000, d: 0, grp: 1})');
+  check('Table (a) >7500 psig, Group 2 gives 5 m / 16 ft', [r2.pc, r2.m, r2.ft], [3, 5, 16]);
+}
+let tt;
+w.renderCalc('nfpa2h'); w.calcResult('nfpa2h'); tt = txt(w, 'xri_results');
+check('default pipe-size mode shows 14.8 m and Table (b)/(c) note', [tt.includes('14.8'), tt.includes('7.3.2.3.1.1'), doc.getElementById('xri_g0').style.display === '', doc.getElementById('xri_g1').style.display === 'none'], [true, true, true, true]);
+set('xri_m', '1'); set('xri_p', '60000'); set('xri_grp', '1'); w.calcResult('nfpa2h'); tt = txt(w, 'xri_results');
+check('typical pipe mode gives 5 m and 16 ft', [tt.includes('16 ft'), doc.getElementById('xri_g1').style.display === '', doc.getElementById('xri_gp').style.display === ''], [true, true, true]);
+check('note cites 7.3.2.3.1.3 (A), (B) 15 ft (4.6 m) and (C) 50 ft (15 m) higher ground; only two modes', [tt.includes('(C)'), tt.includes('50 ft (15 m)'), tt.includes('15 ft (4.6 m)'), doc.getElementById('xri_m').options.length, doc.getElementById('xri_g2') === null], [true, true, true, 2, true]);
+}
 console.log(fail ? `\n${fail} FAIL` : '\nall ok');
 if (errors.length) { console.log('jsdom errors:', errors.slice(0, 5)); fail++; }
 process.exit(fail ? 1 : 0);
