@@ -3637,6 +3637,127 @@ set('xri_m', '1'); set('xri_p', '60000'); set('xri_grp', '1'); w.calcResult('nfp
 check('typical pipe mode gives 5 m and 16 ft', [tt.includes('16 ft'), doc.getElementById('xri_g1').style.display === '', doc.getElementById('xri_gp').style.display === ''], [true, true, true]);
 check('note cites 7.3.2.3.1.3 (A), (B) 15 ft (4.6 m) and (C) 50 ft (15 m) higher ground; only two modes', [tt.includes('(C)'), tt.includes('50 ft (15 m)'), tt.includes('15 ft (4.6 m)'), doc.getElementById('xri_m').options.length, doc.getElementById('xri_g2') === null], [true, true, true, 2, true]);
 }
+// ---------- part nec800: NEC 2008 Articles 800/820/830 — overhead clearances 800.44/820.44, separations 800.53/800.50(B)/800.133, grounding conductor 800.100/820.100, Table 830.15, Table 800.154(E) (values read from the page images and text 2026-12-03) ----------
+{
+w = boot('sa'); doc = w.document;
+const J = x => JSON.parse(w.eval('JSON.stringify(' + x + ')'));
+const set = (id, val) => { w.document.getElementById(id).value = val; };
+{
+  check('roof clearances 2.5 m, 450 mm over overhang (max 1.2 m), 900 mm for slope 100 in 300 (800.44(B), p. 70-641)', [J('XRJ_ROOF.full'), J('XRJ_ROOF.over'), J('XRJ_ROOF.overLen'), J('XRJ_ROOF.slope')], [2.5, 0.45, 1.2, 0.9]);
+  check('drop separation 300 mm, 1.0 m at pole for Art. 800 and 1.02 m for Art. 820 as printed', [J('XRJ_DROP["800"].span'), J('XRJ_DROP["800"].pole'), J('XRJ_DROP["820"].pole')], [0.3, 1.0, 1.02]);
+  check('separations 1.8 m, 50 mm, 100 mm, 6 mm, 300 mm', [J('XRJ_SEP.map(s => s[2]).join(",")')], ['1.8,0.05,0.1,0.006,0.3,0.1,1.8']);
+  check('grounding 14 AWG min, 6.0 m, rod 1.5 m x 12.7 mm, 1.8 m, bond 6 AWG', [J('XRJ_GND.minAwg'), J('XRJ_GND.maxLen'), J('XRJ_GND.rodL'), J('XRJ_GND.rodD'), J('XRJ_GND.rodSep'), J('XRJ_GND.bondAwg')], [14, 6, 1.5, 12.7, 1.8, 6]);
+  check('Table 830.15 low 100 V / medium 150 V, 250 VA, rating 100 VA', [J('XRJ_T830.low.vmax'), J('XRJ_T830.med.vmax'), J('XRJ_T830.low.va'), J('XRJ_T830.med.pr')], [100, 150, 250, 100]);
+  check('Table 800.154(E): CMX may be replaced by CMP, CMR, CMG, CM', [J('XRJ_SUB[2][3].join(",")'), J('XRJ_SUB[0][3].join(",")')], ['CMP,CMR,CMG,CM', 'CMP']);
+  // hand: slope 4/12 = 0.333 >= 100/300 -> 0.9 m; overhang 1.0 m <= 1.2 terminated -> 0.45 m; aux -> 0
+  check('roof clearance: flat 2.5, slope 4 in 12 -> 0.9, overhang -> 0.45, auxiliary -> 0', [J('xrjCalc({m:0,art:"800",rise:2,roofCl:2,span:0.3,pole:1}).req'), J('xrjCalc({m:0,art:"800",rise:4,roofCl:1,span:0.3,pole:1}).req'), J('xrjCalc({m:0,art:"800",rise:0,over:true,overLen:1,term:true,roofCl:1,span:0.3,pole:1}).req'), J('xrjCalc({m:0,art:"800",aux:true,rise:0,roofCl:0,span:0.3,pole:1}).req')], [2.5, 0.9, 0.45, 0]);
+  check('roof 2.0 m on flat roof fails; 1.0 m at pole passes for 800 but fails for 820 (1.02)', [J('xrjCalc({m:0,art:"800",rise:2,roofCl:2,span:0.3,pole:1}).okRoof'), J('xrjCalc({m:0,art:"800",rise:2,roofCl:3,span:0.3,pole:1}).okPole'), J('xrjCalc({m:0,art:"820",rise:2,roofCl:3,span:0.3,pole:1}).okPole')], [false, true, false]);
+  check('grounding: 16 AWG fails, 7 m in dwelling fails and needs rod, 7 m in commercial ok', [J('xrjCalc({m:1,art:"800",awg:16,dwell:true,len:5,rodSep:2}).okMin'), J('xrjCalc({m:1,art:"800",awg:14,dwell:true,len:7,rodSep:2}).rodNeed'), J('xrjCalc({m:1,art:"800",awg:14,dwell:false,len:7,rodSep:2}).okLen')], [false, true, true]);
+  // hand: Vmax 90, I 10 A > 1000/90 = 11.11? no, 10 <= 11.11 -> Low; V 120 I 8 <= 8.333 -> Medium; V 120 I 9 -> None; dc 180 V, 10 mA, I 5 <= 5.556 -> Medium
+  check('830.15 classification', [J('xrjCalc({m:3,v:90,va:200,i:10}).cls'), J('xrjCalc({m:3,v:120,va:250,i:8}).cls'), J('xrjCalc({m:3,v:120,va:250,i:9}).cls'), J('xrjCalc({m:3,v:180,va:200,i:5,dc:true,mA:10}).cls'), J('xrjCalc({m:3,v:180,va:200,i:5,dc:false,mA:10}).cls')], ['Low', 'Medium', 'None', 'Medium', 'None']);
+  check('Low 50 V: Imax 20 A, OCP 2 A', [J('xrjCalc({m:3,v:50,va:100,i:1}).iLim'), J('xrjCalc({m:3,v:50,va:100,i:1}).ocp')], [20, 2]);
+  check('separation 40 mm from power fails 50 mm; 2 m from lightning passes', [J('xrjCalc({m:2,k:1,d:0.04}).ok'), J('xrjCalc({m:2,k:0,d:2}).ok')], [false, true]);
+  // hand: 800.133(A)(2) 10 mm fails, with Exc. applied ok; 820.47(B) 100 mm fails, Exc. ok; 820.44(F)(1) 100 mm ok, 80 mm fails; 800.53 has no exception -> 1 m fails even with ex
+  check('exceptions 800.133(A)(2) and 820.47(B); 820.44(F) rows', [J('xrjCalc({m:2,k:1,d:0.01}).ok'), J('xrjCalc({m:2,k:1,d:0.01,ex:true}).ok'), J('xrjCalc({m:2,k:4,d:0.1}).ok'), J('xrjCalc({m:2,k:4,d:0.1,ex:true}).ok'), J('xrjCalc({m:2,k:5,d:0.1}).ok'), J('xrjCalc({m:2,k:5,d:0.08}).ok'), J('xrjCalc({m:2,k:6,d:1}).ok'), J('xrjCalc({m:2,k:0,d:1,ex:true}).ok')], [false, true, false, true, true, false, false, false]);
+  check('800.44(A)(4) insulated condition; 820.100(A)(3) ampacity (not needed at 6 AWG)', [J('xrjCalc({m:0,art:"800",ins:false,rise:2,roofCl:3,span:0.3,pole:1}).okIns'), J('xrjCalc({m:0,art:"820",ins:false,rise:2,roofCl:3,span:0.3,pole:1.1}).okIns'), J('xrjCalc({m:1,art:"820",awg:10,amp:false,dwell:true,len:5,rodSep:2}).okAmp'), J('xrjCalc({m:1,art:"820",awg:6,amp:false,dwell:true,len:5,rodSep:2}).okAmp'), J('xrjCalc({m:1,art:"800",awg:14,amp:false,dwell:true,len:5,rodSep:2}).okAmp')], [false, true, false, true, true]);
+}
+let tt;
+w.renderCalc('nec800'); w.calcResult('nec800'); tt = txt(w, 'xrj_results');
+check('default mode shows roof clearance 2.5 m and 800.44', [tt.includes('2.50 m') || tt.includes('2.5 m'), tt.includes('800.44'), doc.getElementById('xrj_g0').style.display === '', doc.getElementById('xrj_g1').style.display === 'none'], [true, true, true, true]);
+set('xrj_m', '1'); set('xrj_len', '7'); w.calcResult('nec800'); tt = txt(w, 'xrj_results');
+check('grounding mode: 7 m fails and shows separate rod 1.5 m', [tt.includes('800.100'), tt.includes('1.5 m'), tt.includes('✘'), doc.getElementById('xrj_g1').style.display === ''], [true, true, true, true]);
+set('xrj_m', '3'); set('xrj_v', '120'); set('xrj_va', '250'); set('xrj_i', '8'); w.calcResult('nec800'); tt = txt(w, 'xrj_results');
+check('830.15 mode shows Medium-power and NA', [tt.includes('Medium-power'), tt.includes('NA'), doc.getElementById('xrj_g3').style.display === ''], [true, true, true]);
+set('xrj_m', '4'); set('xrj_ct', '2'); w.calcResult('nec800'); tt = txt(w, 'xrj_results');
+check('substitution mode CMX -> CMP, CMR, CMG, CM', [tt.includes('CMP, CMR, CMG, CM')], [true]);
+set('xrj_m', '2'); w.calcResult('nec800'); tt = txt(w, 'xrj_results');
+check('separation mode shows 50 mm and 800.133(A)(2)', [tt.includes('50 mm'), tt.includes('800.133(A)(2)')], [true, true]);
+}
+// ---------- part a19dc: ASHRAE Handbook HVAC Applications 2023 (SI) ch. 20 data centers — Table 1 classes A1-A4/H1 with altitude derating (footnote e), temperature change (footnote f), Table 2 liquid classes W1-W5 (read from the page images 2026-12-03) ----------
+{
+w = boot('sa'); doc = w.document;
+const J = x => JSON.parse(w.eval('JSON.stringify(' + x + ')'));
+const set = (id, val) => { w.document.getElementById(id).value = val; };
+{
+  check('Table 1 allowable dry-bulb ranges A1 15-32, A2 10-35, A3 5-40, A4 5-45, H1 5-25 and max dew points 17, 21, 24, 24, 17 as printed on page 20.6', [J('XRK_A.map(a => a[1] + "-" + a[2]).join(",")'), J('XRK_A.map(a => a[3]).join(",")'), J('XRK_A.map(a => a[4]).join(",")')], ['15-32,10-35,5-40,5-45,5-25', '17,21,24,24,17', '80,80,85,90,80']);
+  check('footnote e derating 300, 300, 175, 125 m per K above 900 m; footnote f 5/20/5 K', [J('XRK_A.map(a => a[5])'), J('XRK_LO.d0'), J('[XRK_RATE.tape, XRK_RATE.hr, XRK_RATE.q15]')], [[300, 300, 175, 125, null], 900, [5, 20, 5]]);
+  check('Table 2 W classes 2-17, 2-27, 2-32, 2-45, >45 as printed on page 20.7', J('XRK_W.map(x => x[0] + ":" + x[3] + "-" + x[4]).join(",")'), 'W1:2-17,W2:2-27,W3:2-32,W4:2-45,W5:45-null');
+  check('A3 at 1600 m: derate (1600-900)/175 = 4 K so max 36 °C; 37 °C is outside allowable', [J('xrkCalc({m:0,c:2,db:37,dp:10,rh:40,alt:1600}).maxA'), J('xrkCalc({m:0,c:2,db:37,dp:10,rh:40,alt:1600}).allow')], [36, false]);
+  check('A1 at 2700 m: derate 1800/300 = 6 K so max 26 °C and recommended max also 26 (above 2400 m)', [J('xrkCalc({m:0,c:0,db:26,dp:10,rh:40,alt:2700}).maxA'), J('xrkCalc({m:0,c:0,db:26,dp:10,rh:40,alt:2700}).recMax'), J('xrkCalc({m:0,c:0,db:26,dp:10,rh:40,alt:2700}).rec')], [26, 26, true]);
+  check('A4 at 1150 m: 250/125 = 2 K so max 43 °C; A1 at 24 °C, 10 °C dp, 50 % rh, sea level is recommended', [J('xrkCalc({m:0,c:3,db:20,dp:10,rh:40,alt:1150}).maxA'), J('xrkCalc({m:0,c:0,db:24,dp:10,rh:50,alt:0}).rec')], [43, true]);
+  check('humidity: -13 °C dp fails the -12 °C lower limit; A2 at 85 % rh fails, A3 at 85 % rh passes', [J('xrkCalc({m:0,c:0,db:20,dp:-13,rh:20,alt:0}).allowHum'), J('xrkCalc({m:0,c:1,db:20,dp:15,rh:85,alt:0}).allowHum'), J('xrkCalc({m:0,c:2,db:20,dp:15,rh:85,alt:0}).allowHum')], [false, false, true]);
+  check('rate: 18 K/h and 6 K in 15 min fails the 15 min limit; tape 6 K/h fails', [J('xrkCalc({m:1,tape:false,d60:18,d15:6}).ok'), J('xrkCalc({m:1,tape:false,d60:18,d15:4}).ok'), J('xrkCalc({m:1,tape:true,d60:6,d15:0}).ok')], [false, true, false]);
+  check('supply water 30 °C fits W3, W4; 25 fits W2, W3, W4; 50 fits W5', [J('xrkCalc({m:2,tw:30}).fits'), J('xrkCalc({m:2,tw:25}).fits'), J('xrkCalc({m:2,tw:50}).fits')], [['W3', 'W4'], ['W2', 'W3', 'W4'], ['W5']]);
+  check('footnote n: A1 24 C, 10 C dp, 60 % rh is recommended at 70 % limit but not when coupons exceed (50 % limit)', [J('xrkCalc({m:0,c:0,db:24,dp:10,rh:60,alt:0}).rec'), J('xrkCalc({m:0,c:0,db:24,dp:10,rh:60,alt:0,corr:true}).rec'), J('xrkCalc({m:0,c:0,db:24,dp:10,rh:50,alt:0,corr:true}).rec')], [true, false, true]);
+  check('footnote g: diskette raises A3 minimum to 10 C (7 C then fails), A1 stays 15', [J('xrkCalc({m:0,c:2,db:7,dp:0,rh:40,alt:0,disk:true}).minA'), J('xrkCalc({m:0,c:2,db:7,dp:0,rh:40,alt:0,disk:true}).allowDb'), J('xrkCalc({m:0,c:2,db:7,dp:0,rh:40,alt:0}).allowDb'), J('xrkCalc({m:0,c:0,db:20,dp:0,rh:40,alt:0,disk:true}).minA')], [10, false, true, 15]);
+  check('tape exactly 5 K/h meets footnote f but not footnote c less than 5', [J('xrkCalc({m:1,tape:true,d60:5,d15:0}).ok'), J('xrkCalc({m:1,tape:true,d60:5,d15:0}).tapeC')], [true, false]);
+}
+let tt;
+w.renderCalc('a19dc'); w.calcResult('a19dc'); tt = txt(w, 'xrk_results');
+check('default mode shows class A1 recommended and only group 0 visible', [tt.includes('A1'), tt.includes('Recommended'), doc.getElementById('xrk_g0').style.display === '', doc.getElementById('xrk_g1').style.display === 'none'], [true, true, true, true]);
+set('xrk_c', '2'); set('xrk_alt', '1600'); set('xrk_db', '37'); w.calcResult('a19dc'); tt = txt(w, 'xrk_results');
+check('A3 at 1600 m shows the derated 36 °C limit', [tt.includes('36'), tt.includes('175')], [true, true]);
+set('xrk_m', '1'); w.calcResult('a19dc'); tt = txt(w, 'xrk_results');
+check('temperature change mode', [tt.includes('20 K'), doc.getElementById('xrk_g1').style.display === '', doc.getElementById('xrk_g0').style.display === 'none'], [true, true, true]);
+set('xrk_m', '2'); w.calcResult('a19dc'); tt = txt(w, 'xrk_results');
+check('liquid class mode shows W3 for 30 °C', [tt.includes('W3 — W4'), doc.getElementById('xrk_g2').style.display === ''], [true, true]);
+}
+// ---------- part a22ref: ASHRAE Handbook—Refrigeration 2010 (I-P) Chapter 24 refrigerated-facility loads: transmission + Table 3 sun, product Eq. 5–9, Gosney-Olama doorway infiltration Eq. 11–15, internal loads Tables 6–7, 10% safety (read from the page images 2026-12-03) ----------
+{
+w = boot('sa'); doc = w.document;
+const J = x => JSON.parse(w.eval('JSON.stringify(' + x + ')'));
+const set = (id, val) => { w.document.getElementById(id).value = val; };
+{
+  check('Table 3 sun allowance rows (E, S, W, roof) as printed p. 24.2', J('XRL_SUN.map(s => s[1])'), [[8, 5, 8, 20], [6, 4, 6, 15], [4, 2, 4, 9]]);
+  check('Table 1 k values p. 24.1', J('XRL_INS.map(x => x[1])'), [0.16, 0.18, 0.19, 0.24, 0.26, 0.30, 0.31]);
+  check('Table 6 has 28 rows; 1.5 hp = 4960/3820/1140, 250 hp = 699000/636000/62900', [J('XRL_MOT.length'), J('XRL_MOT[9]'), J('XRL_MOT[27]')], [28, [1.5, 77, 4960, 3820, 1140], [250, null, 699000, 636000, 62900]]);
+  check('Table 7 printed values p. 24.4', J('XRL_PPL'), [[50, 720], [40, 840], [30, 950], [20, 1050], [10, 1200], [0, 1300], [-10, 1400]]);
+  check('Example 2 roof: U = k/x = 0.142/6 = 0.02367 (films omitted)', J('+xrlU({films:false,x:6,k:0.142}).toFixed(5)'), 0.02367);
+  check('Eq. 2 with hi = ho = 1.6, x = 4, k = 0.16: 1/(0.625+25+0.625) = 0.0380952', J('+xrlU({films:true,hi:1.6,ho:1.6,x:4,k:0.16}).toFixed(7)'), 0.0380952);
+  check('Example 1 product: 4200 + 2016 + 20000 + 2856 = 29072 Btu', J('(p => [p.Q2 + 0, p.Q3, +p.Q4.toFixed(6), +p.total.toFixed(6)])(xrlProdIP({m:200,c1:0.84,c2:0.51,t1:65,tf:28,t3:0,hif:100}))'), [6216, 20000, 2856, 29072]);
+  check('Q1 only when final temperature stays above freezing: 200 × 0.84 × 25 = 4200', J('xrlProdIP({m:200,c1:0.84,c2:0.51,t1:65,tf:28,t3:40,hif:100}).total'), 4200);
+  check('Eq. 10 at −10°F = 1410 (Example 2 people 3 × 1410 / 12000 = 0.35 ton); table value 1400', [J('xrlPeopleEq(-10)'), J('+(3*xrlPeopleEq(-10)/12000).toFixed(2)'), J('xrlPeopleTab(-10)')], [1410, 0.35, 1400]);
+  check('Eq. 15: P = 100, θp = 15 s, θo = 0, θd = 24 h → 1500/86400', J('+xrlDt(100,15,0,24).toFixed(7)'), 0.0173611);
+  check('Eq. 13 Fm with ρr/ρi = 0.085/0.075 → 0.96888', J('+xrlFm(0.085,0.075).toFixed(5)'), 0.96888);
+  check('Eq. 12: A = 80 ft², hi = 30, hr = −2, ρi = 0.075, ρr = 0.085, H = 10 ft → ≈ 1,031,97x Btu/h', J('Math.round(xrlGosney({A:80,hi:30,hr:-2,ri:0.075,rr:0.085,H:10})/100)'), 10320);
+  check('SI transmission: 0.19 k, 100 mm, 100 m², 35/−20°C, medium flat roof (+15°F) → 5922 Btu/h; with 10% safety', [J('Math.round(xrlCalc({mode:0,kIP:0.19,tmm:100,films:false,wind:false,area:100,to:35,ti:-20,color:1,ori:4,sf:false}).q)'), J('Math.round(xrlCalc({mode:0,kIP:0.19,tmm:100,films:false,wind:false,area:100,to:35,ti:-20,color:1,ori:4,sf:true}).qSF)')], [5922, 6514]);
+  check('Example 2 internal: lights 1.0 W/ft² × 29526 ft² × 3.413, trucks 3 × 7.5 × 2545, fans 15 × 1.5 hp (A)', J('(r => [Math.round(r.lights*10)/10, r.trucks, r.motors])(xrlCalc({mode:3,tr:-23.3333333333,np:0,busy:false,lw:1,area:29526,mi:9,loc:0,nm:15,nt:3,thp:7.5,sf:false}))'), [100772.2, 57262.5, 74400]);
+  check('Infiltration chain: qt = q·Dt·Df·(1 − E) with E = 0.95 and Df = 0.8', J('(r => +(r.q / (r.qf * r.Dt)).toFixed(6))(xrlCalc({mode:2,W:2.4,H:3,hi:60,hr:-18,ri:1.15,rr:1.38,Df:0.8,E:0.95,P:100,tp:15,to:0,td:24,sf:false}))'), 0.04);
+}
+let tt;
+w.renderCalc('a22ref'); w.calcResult('a22ref'); tt = txt(w, 'xrl_results');
+check('transmission mode shows U, Table 3 and the safety factor; only g0 visible', [tt.includes('المعادلة 2'), tt.includes('الجدول 3'), tt.includes('10%'), doc.getElementById('xrl_g0').style.display === '', doc.getElementById('xrl_g2').style.display === 'none'], [true, true, true, true, true]);
+set('xrl_m', '1'); w.calcResult('a22ref'); tt = txt(w, 'xrl_results');
+check('product mode shows Q2, Q3, Q4 and Eq. 9', [tt.includes('Q3'), tt.includes('المعادلة 9'), doc.getElementById('xrl_g1').style.display === ''], [true, true, true]);
+set('xrl_m', '2'); w.calcResult('a22ref'); tt = txt(w, 'xrl_results');
+check('infiltration mode shows Gosney-Olama and Eq. 11', [tt.includes('Gosney-Olama'), tt.includes('المعادلة 11'), doc.getElementById('xrl_g2').style.display === ''], [true, true, true]);
+set('xrl_m', '3'); w.calcResult('a22ref'); tt = txt(w, 'xrl_results');
+check('internal mode shows Eq. 10 and Table 6', [tt.includes('المعادلة 10'), tt.includes('الجدول 6'), doc.getElementById('xrl_g3').style.display === ''], [true, true, true]);
+}
+// ---------- part a17p5: ASME A17.1-2019/CSA B44:19 Part 5 special-application elevators numeric limits (LULA 5.2.1.16, private residence 5.3.1.11 + 5.3.1.3.1, private residence inclined 5.4.6 + 5.4.7.2, special purpose personnel incl. rack-and-pinion 5.7.12.2 + 5.7.13; read from the page images 2026-12-03) ----------
+{
+w = boot('sa'); doc = w.document;
+const J = x => JSON.parse(w.eval('JSON.stringify(' + x + ')'));
+const set = (id, val) => { w.document.getElementById(id).value = val; };
+{
+  check('LULA limits 635 kg, 1.67 m2, 0.15 m/s, 7.6 m as printed on page 190', [J('XRM_LULA.qmax'), J('XRM_LULA.amax'), J('XRM_LULA.vmax'), J('XRM_LULA.hmax'), J('XRM_LULA.qmaxLb')], [635, 1.67, 0.15, 7.6, 1400]);
+  check('private residence 1.4 m2, 1.1 m2, 195 kg/m2, 159 kg, 305 kg/m2, 0.20 m/s, 15 m (page 197)', [J('XRM_PR.amax'), J('XRM_PR.a1'), J('XRM_PR.q1'), J('XRM_PR.qmin'), J('XRM_PR.q2'), J('XRM_PR.vmax'), J('XRM_PR.hmax')], [1.4, 1.1, 195, 159, 305, 0.2, 15]);
+  check('special purpose 454 kg, 1.208 m2, 3.35 kPa, 113 kg, 0.76 m/s, rack stops 1625/1980 mm (page 216)', [J('XRM_SP.qmax'), J('XRM_SP.amax'), J('XRM_SP.p'), J('XRM_SP.qmin'), J('XRM_SP.vmax'), J('XRM_SP.sdCar'), J('XRM_SP.sdCwt')], [454, 1.208, 3.35, 113, 0.76, 1625, 1980]);
+  check('private residence min load: 0.5 m2 -> 159 kg; 1.0 m2 -> 195 kg; 1.3 m2 -> 396.5 kg', [J('xrmPrMin(0.5)'), J('xrmPrMin(1.0)'), +J('xrmPrMin(1.3)').toFixed(2)], [159, 195, 396.5]);
+  check('top car clearance at 0.20 m/s = 150 + 25 x 0.05/0.017 = 223.53 mm; at 0.15 m/s = 150 mm', [+J('xrmCalc({m:1,A:1,Q:200,V:0.2,H:6}).tc').toFixed(2), J('xrmCalc({m:1,A:1,Q:200,V:0.15,H:6}).tc')], [223.53, 150]);
+  check('LULA 700 kg fails, 600 kg with 1.5 m2, 0.15 m/s, 7 m passes', [J('xrmCalc({m:0,A:1.5,Q:700,V:0.15,H:7}).ok'), J('xrmCalc({m:0,A:1.5,Q:600,V:0.15,H:7}).ok')], [false, true]);
+  check('inclined: standing 1.2 + 50% of 0.4 shelf = 1.4 m2, min load 427 kg, governor 0.437-0.532 m/s at 0.38 m/s', [+J('xrmCalc({m:2,A:1.2,S:0.4,Q:430,V:0.38}).An').toFixed(3), +J('xrmCalc({m:2,A:1.2,S:0.4,Q:430,V:0.38}).qmin').toFixed(1), +J('xrmCalc({m:2,A:1.2,S:0.4,Q:430,V:0.38}).govLo').toFixed(3), +J('xrmCalc({m:2,A:1.2,S:0.4,Q:430,V:0.38}).govHi').toFixed(3), J('xrmCalc({m:2,A:1.2,S:0.4,Q:430,V:0.38}).ok')], [1.4, 427, 0.437, 0.532, true]);
+  check('special purpose 1.0 m2 min load 3350/9.80665 = 341.60 kg; rack car stop 1700 mm fails', [+J('xrmCalc({m:3,A:1,Q:350,V:0.5}).qmin').toFixed(2), J('xrmCalc({m:3,A:1,Q:350,V:0.5}).ok'), J('xrmCalc({m:3,A:1,Q:350,V:0.5,rp:true,sc:1700}).ok')], [341.6, true, false]);
+}
+let tt;
+w.renderCalc('a17p5'); w.calcResult('a17p5'); tt = txt(w, 'xrm_results');
+check('LULA mode by default shows 635 kg and clause 5.2.1.16', [tt.includes('635'), tt.includes('5.2.1.16'), doc.getElementById('xrm_g0').style.display === '', doc.getElementById('xrm_g3').style.display === 'none'], [true, true, true, true]);
+check('LULA result says upper limits only and that the 2.16.1 minimum is not checked', [tt.includes('مطابق للحدود العليا فقط'), tt.includes('2.16.1'), tt.includes('لم تُدقَّق')], [true, true, true]);
+set('xrm_m', '1'); set('xrm_v', '0.2'); w.calcResult('a17p5'); tt = txt(w, 'xrm_results');
+check('private residence mode shows the 224 mm top clearance and 5.3.1.3.1', [tt.includes('224 mm'), tt.includes('5.3.1.3.1'), doc.getElementById('xrm_g1').style.display === ''], [true, true, true]);
+set('xrm_m', '3'); set('xrm_rp', '1'); set('xrm_sc', '1700'); w.calcResult('a17p5'); tt = txt(w, 'xrm_results');
+check('special purpose rack-and-pinion mode flags 1700 mm against 1625 mm', [tt.includes('5.7.13.2.1(a)'),tt.includes('غير مطابق'), doc.getElementById('xrm_g3').style.display === ''], [true, true, true]);
+}
 console.log(fail ? `\n${fail} FAIL` : '\nall ok');
 if (errors.length) { console.log('jsdom errors:', errors.slice(0, 5)); fail++; }
 process.exit(fail ? 1 : 0);
