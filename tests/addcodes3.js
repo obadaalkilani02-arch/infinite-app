@@ -3907,6 +3907,78 @@ check('N2O mode shows 85 L/min', [tt.includes('85'), tt.includes('4-3'), doc.get
 set('xrq_m', '2'); w.calcResult('egymg'); tt = txt(w, 'xrq_results');
 check('source mode shows bulk tank and 100000 ft3', [tt.includes('خزان مركزي'), tt.includes('244'), doc.getElementById('xrq_g2').style.display === ''], [true, true, true]);
 }
+// ---------- part egymg2: Egyptian code 301/4 (2008) Table 4-4 N2O pressure loss, 4/8 laboratory and medical compressed air (Tables 4-5, 4-6), 4/9 vacuum (Tables 4-7 to 4-10), read from the page images 2026-12-03 ----------
+{
+w = boot('sa'); doc = w.document;
+const J = x => JSON.parse(w.eval('JSON.stringify(' + x + ')'));
+const set = (id, val) => { w.document.getElementById(id).value = val; };
+{
+  check('Table 4-4 (p.118): 1 in column at 750 L/min = 0.24, 3/4 in at 1000 = 1.80, 4 in last row 50000 = 0.92, 2 in at 20000 = 5.00', [J('XRR_DP[2][3]'), J('XRR_DP[1][8]'), J('XRR_DP[8][5]'), J('XRR_DP[5][8]')], [[750, 0.24], [1000, 1.8], [50000, 0.92], [20000, 5]]);
+  check('Table 4-5 (p.120) nine bands, 13-38 -> 60 % min 10 cfm, last 4401-16000 -> 5 % min 445', [J('XRR_LAB.length'), J('XRR_LAB[2]'), J('XRR_LAB[8]')], [9, [13, 38, 60, 10], [4401, 16000, 5, 445]]);
+  check('Table 4-6 (p.122): cast room 1 cfm 50 %, nursery 1 cfm 20 %', [J('XRR_MA[3].slice(1)'), J('XRR_MA[7].slice(1)')], [[1, 50], [1, 20]]);
+  check('Table 4-7 (p.125): 19 rows, open heart 3.5 cfm 100 %, pharmacy 1 cfm 40 %', [J('XRR_VI.length'), J('XRR_VI[0].slice(1)'), J('XRR_VI[18].slice(1)')], [19, [3.5, 100], [1, 40]]);
+  check('Table 4-8 (p.126): 1-4 then 6-12 (5 not printed), 4671+ -> 10 % min 701', [J('XRR_VN[0]'), J('XRR_VN[1]'), J('XRR_VN[10].slice(2)')], [[1, 4, 100, null], [6, 12, 80, 5], [10, 701]]);
+  check('Table 4-9 (p.127) 4 in at 400 = 0.35, Table 4-10 (p.128) 23 cfm -> 1 1/2 in, 525 -> 5 in', [J('XRR_VDP[1][3]'), J('XRR_EX[1]'), J('XRR_EX[8]')], [[400, 0.35], [23, '1 1/2'], [525, '5']]);
+  check('N2O 600 L/min in 1 in over 100 ft: 750 row 0.24 psi, suggested 1 in (3/4 in gives 1.02 > 1)', [J('xrrCalc({m:0,q:600,sz:2,L:30.48,riser:false}).rate'), +J('xrrCalc({m:0,q:600,sz:2,L:30.48,riser:false}).dp').toFixed(4), J('xrrCalc({m:0,q:600,sz:2,L:30.48,riser:false}).sug')], [0.24, 0.24, 2]);
+  check('lab air: 20 outlets -> 60 % -> 12 cfm; 3 outlets -> 2.4 < min 3 -> 3; lecture halls > 2 -> 80 % -> 16', [J('xrrCalc({m:1,n:20,hall:0}).q'), J('xrrCalc({m:1,n:3,hall:0}).q'), J('xrrCalc({m:1,n:20,hall:3}).q')], [12, 3, 16]);
+  check('medical air: 4 major OR + 20 patient rooms, last = OR -> 2 + 3x2 + 20x1x0.1 = 10 cfm (raw 28); last = patient room -> 1 + 4x2 + 19x0.1 = 10.9; last type with no outlets -> flagged', [+J('xrrCalc({m:2,cnt:[4,0,0,0,0,0,20,0],last:0}).q').toFixed(6), J('xrrCalc({m:2,cnt:[4,0,0,0,0,0,20,0],last:0}).raw'), +J('xrrCalc({m:2,cnt:[4,0,0,0,0,0,20,0],last:6}).q').toFixed(6), J('xrrCalc({m:2,cnt:[4,0,0,0,0,0,20,0],last:3}).lastBad')], [10, 28, 10.9, true]);
+  check('vacuum: 4 major OR + 20 surgical beds -> q7 10, Table 4-8 60 % of 28 = 16.8, exhaust 1 1/2 in, pump >= 12.6', [+J('xrrCalc({m:3,vb:1,cnt:[0,4,0,0,0,0,0,0,0,0,0,0,20],vsz:1,vq:400,vL:30.48}).q7').toFixed(6), +J('xrrCalc({m:3,vb:1,cnt:[0,4,0,0,0,0,0,0,0,0,0,0,20],vsz:1,vq:400,vL:30.48}).q').toFixed(6), J('xrrCalc({m:3,vb:1,cnt:[0,4,0,0,0,0,0,0,0,0,0,0,20],vsz:1,vq:400,vL:30.48}).ex[1]'), +J('xrrCalc({m:3,vb:1,cnt:[0,4,0,0,0,0,0,0,0,0,0,0,20],vsz:1,vq:400,vL:30.48}).pumpMin').toFixed(6), +J('xrrCalc({m:3,vb:1,cnt:[0,4,0,0,0,0,0,0,0,0,0,0,20],vsz:1,vq:400,vL:30.48}).vdp').toFixed(6)], [10, 16.8, '1 1/2', 12.6, 0.35]);
+  check('vacuum basis Table 4-7 (default): q = q7 = 4x2 + 20x1x0.1 = 10, exhaust 1 1/4 in, pump >= 7.5', [+J('xrrCalc({m:3,cnt:[0,4,0,0,0,0,0,0,0,0,0,0,20],vsz:1,vq:400,vL:30.48}).q').toFixed(6), J('xrrCalc({m:3,cnt:[0,4,0,0,0,0,0,0,0,0,0,0,20],vsz:1,vq:400,vL:30.48}).ex[1]'), +J('xrrCalc({m:3,cnt:[0,4,0,0,0,0,0,0,0,0,0,0,20],vsz:1,vq:400,vL:30.48}).pumpMin').toFixed(6)], [10, '1 1/4', 7.5]);
+  check('vacuum with 5 inlets has no Table 4-8 band', [J('xrrCalc({m:3,cnt:[0,5],vsz:0,vq:0,vL:0}).band')], [null]);
+}
+let tt;
+w.renderCalc('egymg2'); w.calcResult('egymg2'); tt = txt(w, 'xrr_results');
+check('N2O mode by default shows Table 4-4 and 0.24, only group 0 visible', [tt.includes('4-4'), tt.includes('0.24'), doc.getElementById('xrr_g0').style.display === '', doc.getElementById('xrr_g1').style.display === 'none'], [true, true, true, true]);
+set('xrr_m', '1'); w.calcResult('egymg2'); tt = txt(w, 'xrr_results');
+check('lab air mode shows Table 4-5 and 12 cfm', [tt.includes('4-5'), tt.includes('12'), doc.getElementById('xrr_g1').style.display === ''], [true, true, true]);
+set('xrr_m', '2'); w.calcResult('egymg2'); tt = txt(w, 'xrr_results');
+check('medical air mode shows Table 4-6 and NFPA 56F', [tt.includes('4-6'), tt.includes('56F'), doc.getElementById('xrr_g2').style.display === ''], [true, true, true]);
+set('xrr_m', '3'); w.calcResult('egymg2'); tt = txt(w, 'xrr_results');
+check('vacuum mode (basis Table 4-7) shows 16.8 cfm for Table 4-8, 1 1/4 in exhaust and Table 4-10', [tt.includes('16.8'), tt.includes('1 1/4 in'), tt.includes('4-10'), doc.getElementById('xrr_g3').style.display === ''], [true, true, true, true]);
+}
+// ---------- part nec312: NEC 2008 Article 312 Tables 312.6(A) and 312.6(B) wire-bending space and 312.8 wiring-space fill (new calculator `nec312`, read from page images 70-165 and 70-166 on 2026-12-03) ----------
+{
+w = boot('sa'); doc = w.document;
+const J = x => JSON.parse(w.eval('JSON.stringify(' + x + ')'));
+const set = (id, val) => { w.document.getElementById(id).value = val; };
+{
+  check('Table 312.6(A) has 14 rows; 750-900 row is 203, 305, 356, 406, 457 mm as printed on 70-165', [J('XRS_A.length'), J('XRS_A[11][1]').join(','), J('XRS_A[11][2]').join(',')], [14, '203,305,356,406,457', '8,12,14,16,18']);
+  check('Table 312.6(B) has 26 rows; 4/0 row is 178b, 190c, 216a; 750 row is 432, 483, 559, 610 as printed on 70-166', [J('XRS_B.length'), J('XRS_B[10][2]').join(','), J('XRS_B[10][4]'), J('XRS_B[18][2]').join(',')], [26, '178,190,216', 'bca', '432,483,559,610']);
+  check('A: 250 kcmil with 3 wires needs 203 mm (8 in.); 500 kcmil with 5 wires 356 mm; 14 AWG not specified; 1000 kcmil with 2 wires has no value', [J('xrsCalc({m:0,s:13,n:3}).mm'), J('xrsCalc({m:0,s:13,n:3}).inch'), J('xrsCalc({m:0,s:17,n:5}).mm'), J('xrsCalc({m:0,s:0,n:1}).ns'), J('xrsCalc({m:0,s:23,n:2}).mm')], [203, 8, 356, true, null]);
+  check('B: 4/0 with 2 wires 190 mm footnote c, lay-in 190 - 38.1 = 151.9 mm; 300 kcmil 1 wire 254 e, lay-in 177.8 mm (7 in.)', [J('xrsCalc({m:1,s:12,n:2,lay:true}).mm'), J('xrsCalc({m:1,s:12,n:2,lay:true}).fn'), J('xrsCalc({m:1,s:12,n:2,lay:true}).mmRed'), J('xrsCalc({m:1,s:14,n:1,lay:true}).mmRed'), J('xrsCalc({m:1,s:14,n:1,lay:true}).inRed')], [190, 'c', 151.9, 177.8, 7]);
+  check('B AA-8000: 700 kcmil uses the 700-750 row (356 mm); 3 AWG not listed; 4 or more wires for 1/0 is a dash', [J('xrsCalc({m:1,s:19,n:1,aa:true}).mm'), J('xrsCalc({m:1,s:6,n:1,aa:true}).na'), J('xrsCalc({m:1,s:9,n:4}).mm')], [356, true, null]);
+  check('312.8: 100 x 100 mm space, 4000 mm2 conductors = 40 % ok, plus 3600 mm2 splices = 76 % fails 75 %', [J('xrsCalc({m:2,w:100,d:100,c:4000,s:3600}).ok40'), J('xrsCalc({m:2,w:100,d:100,c:4000,s:3600}).p75'), J('xrsCalc({m:2,w:100,d:100,c:4000,s:3600}).ok75')], [true, 0.76, false]);
+}
+let tt;
+w.renderCalc('nec312'); set('xrs_s', '13'); set('xrs_n', '3'); w.calcResult('nec312'); tt = txt(w, 'xrs_results');
+check('Table A mode shows 203 mm for 250 kcmil and 3 wires and hides the B and fill groups', [tt.includes('203'), tt.includes('312.6(A)'), doc.getElementById('xrs_g0').style.display === '', doc.getElementById('xrs_g1').style.display === 'none', doc.getElementById('xrs_g2').style.display === 'none'], [true, true, true, true, true]);
+set('xrs_m', '1'); set('xrs_s', '12'); set('xrs_n', '2'); set('xrs_lay', '1'); w.calcResult('nec312'); tt = txt(w, 'xrs_results');
+check('Table B mode with lay-in terminal shows 190 mm, footnote c and 151.9 mm', [tt.includes('190'), tt.includes('151.9'), tt.includes('312.6(B)'), doc.getElementById('xrs_g1').style.display === ''], [true, true, true, true]);
+set('xrs_m', '2'); set('xrs_c', '4000'); set('xrs_sp', '3600'); w.calcResult('nec312'); tt = txt(w, 'xrs_results');
+check('fill mode shows 76 % and the 312.8 note; size group hidden', [tt.includes('76'), tt.includes('312.8'), doc.getElementById('xrs_g0').style.display === 'none', doc.getElementById('xrs_g2').style.display === ''], [true, true, true, true]);
+}
+// ---------- part sbc302: SBC 302-18 formwork minimum loads 3-8, manufactured components 2-5-2/2-5-3, wind on temporary structures 3-6 (read from SBC 302A-18 page images 2026-12-03) ----------
+{
+w = boot('sa'); doc = w.document;
+const J = x => JSON.parse(w.eval('JSON.stringify(' + x + ')'));
+const set = (id, val) => { w.document.getElementById(id).value = val; };
+{
+  check('3-8 minimum values as printed on page 16', J('[XRU_MIN.Dc, XRU_MIN.Df, XRU_MIN.L, XRU_MIN.Lcart, XRU_MIN.asd, XRU_MIN.asdCart, XRU_MIN.lrfd, XRU_MIN.lrfdCart]'), [2.5, 0.5, 2.5, 3.6, 5, 6, 7, 9]);
+  check('2-5 and 3-6 values as printed on pages 11 and 15', J('[XRU_MFG.defl, XRU_MFG.opFrac, XRU_MFG.sfShore, XRU_MFG.sfMin, XRU_WIND.orth, XRU_WIND.hWall]'), [240, 0.4, 2.5, 2, 0.5, 0.55]);
+  check('t = 0.1 m, 24 kN/m3: wc 2.4 -> Dc 2.5, Df 0.5, L 2.5, ASD max(4.9, 5) = 5, LRFD max(6, 7) = 7', J('(r => [Math.round(r.wc*100)/100, r.Dc, r.Df, r.L, r.asd, r.lrfd])(xruCalc({m:0, t:0.1, g:24, wf:0.3, cart:false, wu:6}))'), [2.4, 2.5, 0.5, 2.5, 5, 7]);
+  check('t = 0.2 m with carts: wc 4.8, L 3.6, ASD 8.4, LRFD max(8, 9) = 9', J('(r => [Math.round(r.wc*100)/100, r.L, Math.round(r.asd*100)/100, r.lrfd])(xruCalc({m:0, t:0.2, g:24, wf:0.6, cart:true, wu:8}))'), [4.8, 3.6, 8.4, 9]);
+  check('span 3000 mm -> 12.5 mm; 40 % of 60 = 24; shoring needs 2.5; jack with spec 1.5 needs 2', J('[(r => [r.dAll, r.pAll, r.sfReq, r.dOk, r.pOk, r.sfOk])(xruCalc({m:1, span:3000, d:13, p:20, test:60, shore:true, sfSpec:0, sf:2.4})), xruCalc({m:1, span:3000, d:1, p:1, test:60, shore:false, sfSpec:1.5, sf:2}).sfReq]'), [[12.5, 24, 2.5, false, true, false], 2]);
+  check('vertical component: 2-5-2-3 not applicable', J('(r => [r.dAll, r.dOk])(xruCalc({m:1, span:3000, d:50, p:1, test:60, shore:true, sfSpec:0, sf:3, horiz:false}))'), [null, true]);
+  check('wind 10 and 6 kN: X 13, Y 11; h 3 m -> 1.65 m', J('(r => [r.X, r.Y, Math.round(r.y*100)/100])(xruCalc({m:2, fx:10, fy:6, h:3}))'), [13, 11, 1.65]);
+}
+let tt;
+w.renderCalc('sbc302'); w.calcResult('sbc302'); tt = txt(w, 'xru_results');
+check('default minimum-load mode: 200 mm x 24 = 4.80, ASD 7.30, LRFD 8.00', [tt.includes('4.80'), tt.includes('7.30'), tt.includes('3-8-3-1'), doc.getElementById('xru_g0').style.display === '', doc.getElementById('xru_g1').style.display === 'none'], [true, true, true, true, true]);
+set('xru_m', '1'); w.calcResult('sbc302'); tt = txt(w, 'xru_results');
+check('manufactured-components mode: L/240 = 12.50 mm, 40 % = 24.00 kN', [tt.includes('12.50'), tt.includes('24.00'), tt.includes('2-5-3-1'), doc.getElementById('xru_g1').style.display === ''], [true, true, true, true]);
+set('xru_m', '2'); w.calcResult('sbc302'); tt = txt(w, 'xru_results');
+check('wind mode: 13.00 and 11.00 kN, 1.65 m', [tt.includes('13.00'), tt.includes('11.00'), tt.includes('1.65'), doc.getElementById('xru_g2').style.display === ''], [true, true, true, true]);
+}
 console.log(fail ? `\n${fail} FAIL` : '\nall ok');
 if (errors.length) { console.log('jsdom errors:', errors.slice(0, 5)); fail++; }
 process.exit(fail ? 1 : 0);
