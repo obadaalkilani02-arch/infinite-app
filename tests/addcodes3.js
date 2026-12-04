@@ -4114,6 +4114,439 @@ check('check mode R-410A liquid 7/8: Table 8, 0.48 °F, 100 fpm line shown, size
 set('xry_c', '100'); set('xry_tc', '140'); w.calcResult('a18rls'); tt = txt(w, 'xry_results');
 check('R-134a with 140 °F condensing reports no printed factor', [tt.includes('غير مدرجة')], [true]);
 }
+// ---------- part ductfit: SMACNA HVAC Systems Duct Design 4th ed. Appendix A (Tables A-6, A-7, A-8, A-12, A-13) fitting loss coefficients with dP = C x Vp and ASHRAE Fundamentals 2021 Ch.21 static regain method (Eq. 40-41, Tables 15 and 16), read from the page images 2026-12-10 ----------
+{
+w = boot('sa'); doc = w.document;
+const J = x => JSON.parse(w.eval('JSON.stringify(' + x + ')'));
+const set = (id, val) => { w.document.getElementById(id).value = val; };
+const rd = x => Math.round(x * 1e6) / 1e6, r2 = x => Math.round(x * 100) / 100;
+const SR0 = 'xrzSR({q1: 1000, d1: 400, q2: 1000, rho: 1.204, len: 0, c: 0, eps: 0.09, step: 25, n: 3})';
+{
+  check('fourteen fittings from Tables A-7 (six), A-8 (two), A-12 (three), A-13 (two) and A-6', [J('XRZ_FIT.length'), J('XRZ_FIT.map(f => f[1]).join()')], [14, 'A-7 (A),A-7 (B),A-7 (C),A-7 (D),A-7 (E),A-7 (F),A-8 (A),A-8 (B),A-12 (B),A-12 (C),A-12 (D),A-13 (C),A-13 (D),A-6']);
+  check('every table has as many printed values as its dimensions multiply to', J('XRZ_FIT.map((f, k) => f[4].length === xrzDimLens(k).reduce((a, b) => a * b, 1))').every(x => x), true);
+  check('round smooth elbow R/D 1.0 at 90 degrees is 0.22 and R/D 1.5 at 45 degrees is 0.15 x 0.60 = 0.09 (angle factor, page A.15)', [rd(J('xrzLookup(0, [2, 6])')), rd(J('xrzLookup(0, [3, 3])'))], [0.22, 0.09]);
+  check('five piece elbow R/D 0.5 has no printed value, three piece is 0.98, five piece R/D 0.75 is 0.46', [J('xrzLookup(1, [0, 0])'), J('xrzLookup(1, [2, 0])'), J('xrzLookup(1, [0, 1])')], [null, 0.98, 0.46]);
+  check('round mitered elbow 90 degrees is 1.2 and 45 degrees is 0.34', [J('xrzLookup(2, [5])'), J('xrzLookup(2, [2])')], [1.2, 0.34]);
+  check('rectangular mitered elbow 90 degrees H/W 1.0 is 1.2, 20 degrees H/W 8.0 is 0.05, 60 degrees H/W 4.0 is 0.43', [J('xrzLookup(3, [5, 3])'), J('xrzLookup(3, [0, 8])'), J('xrzLookup(3, [3, 6])')], [1.2, 0.05, 0.43]);
+  check('mitered converging elbow H/W infinity with W1/W 2.0 is 0.55 and H/W 1.0 with W1/W 0.8 is 1.1', [J('xrzLookup(4, [3, 5])'), J('xrzLookup(4, [1, 1])')], [0.55, 1.1]);
+  check('rectangular smooth radius elbow R/W 1.0 H/W 1.0 is 0.21, R/W 0.5 H/W 0.25 is 1.5, R/W 1.0 H/W 6.0 is 0.27 as printed', [J('xrzLookup(5, [2, 3])'), J('xrzLookup(5, [0, 0])'), J('xrzLookup(5, [2, 9])')], [0.21, 1.5, 0.27]);
+  check('conical diverging transition Re >= 6e5, A1/A 4, 30 degrees is 0.38; Re 2e5, A1/A 6, 45 degrees is 0.90 as printed; 0.5e5, 16 or more, 180 degrees is 0.88', [J('xrzLookup(6, [2, 1, 2])'), J('xrzLookup(6, [1, 2, 3])'), J('xrzLookup(6, [0, 4, 7])')], [0.38, 0.90, 0.88]);
+  check('pyramidal transition A1/A 10 or more at 180 degrees is 0.86 and A1/A 2 at 16 degrees is 0.18', [J('xrzLookup(7, [3, 7])'), J('xrzLookup(7, [0, 0])')], [0.86, 0.18]);
+  check('bellmouth entries: without wall R/D 0.05 is 0.40, 0.03 is 0.81 as printed, 0.20 or more 0.03; with wall R/D 0 is 0.50 and 0.10 is 0.12', [J('xrzLookup(8, [5])'), J('xrzLookup(8, [3])'), J('xrzLookup(8, [11])'), J('xrzLookup(9, [0])'), J('xrzLookup(9, [8])')], [0.40, 0.81, 0.03, 0.50, 0.12]);
+  check('conical bellmouth entry L/D 0.25 at 20 degrees is 0.45 and L/D 1.0 at 40 degrees is 0.11; the unreadable second 10 degree column is not offered', [J('xrzLookup(10, [3, 2])'), J('xrzLookup(10, [5, 4])'), J('XRZ_FIT[10][3][1][1].length')], [0.45, 0.11, 8]);
+  check('plane diffuser exit As/A 4 at 60 degrees is 1.0 and pyramidal exit As/A 4 at 20 degrees is 0.61, As/A 10 at 60 degrees or more is 1.0', [J('xrzLookup(11, [1, 4])'), J('xrzLookup(12, [1, 2])'), J('xrzLookup(12, [3, 5])')], [1.0, 0.61, 1.0]);
+  check('straight-through regain table Vs/Vc 0.95 is 0.03 and 0.01, 0.77 is 0.10 and 0.04, 0.50 is 0.19 and 0.08', [J('xrzLookup(13, [0, 0])'), J('xrzLookup(13, [0, 1])'), J('xrzLookup(13, [5, 0])'), J('xrzLookup(13, [5, 1])'), J('xrzLookup(13, [19, 0])'), J('xrzLookup(13, [19, 1])')], [0.03, 0.01, 0.10, 0.04, 0.19, 0.08]);
+  check('velocity pressure 0.602 V^2: 10 m/s gives 60.2 Pa and 4 m/s gives 9.632 Pa (SMACNA Example 5-5 SI prints 9.63)', [rd(J('xrzVp(10, 1.204)')), rd(J('xrzVp(4, 1.204)'))], [60.2, 9.632]);
+  check('SMACNA Example 5-5 SI: regain 60 - 9.63 = 50.37 Pa and new static pressure 40 + 50.37 = 90.37 Pa', [r2(J('xrzRegain(60, 9.632, 0)')), r2(40 + J('xrzRegain(60, 9.632, 0)'))], [50.37, 90.37]);
+  check('SMACNA Example 5-5 I-P: 0.25 - 0.04 = 0.21 in.wg', [r2(J('xrzRegain(0.25, 0.04, 0)'))], [0.21]);
+  check('ASHRAE Table 15 regain column: (93-52)-22 = 19, (93-69)-31 = -7, (69-31)-14 = 24, (69-41)-20 = 8, (69-57)-28 = -16, (41-10)-5 = 26', [J('xrzRegain(93, 52, 22)'), J('xrzRegain(93, 69, 31)'), J('xrzRegain(69, 31, 14)'), J('xrzRegain(69, 41, 20)'), J('xrzRegain(69, 57, 28)'), J('xrzRegain(41, 10, 5)')], [19, -7, 24, 8, -16, 26]);
+  check('selection of the iteration closest to zero as in Tables 15 and 16: [19, -7] picks the second and [24, 8, -16] picks the second, a tie keeps the first', [J('xrzPick([19, -7])'), J('xrzPick([24, 8, -16])'), J('xrzPick([5, -5])')], [1, 1, 0]);
+  check('Colebrook with eps 0.09 mm, D 375 mm, V 10 m/s: Re = 66.4 x 375 x 10 = 249000, f about 0.0169 and friction over 6 m = 1000 x 0.0169 x 6 / 375 x 60.2 = 16.3 Pa', [Math.round(J('xrzF(375, 10, 0.09).Re')), Math.round(J('xrzF(375, 10, 0.09).f') * 1e4) / 1e4, Math.round(J('xrzFric(375, 10, 1.204, 6, 0.09).dp') * 10) / 10], [249000, 0.0169, 16.3]);
+  check('regain iteration without friction or fitting loss: 400 mm to 375 mm at 1000 L/s gives pv1 38.12 Pa, pv2 49.35 Pa and regain -11.23 Pa; the same size gives 0', [r2(J(SR0 + '.pv1')), r2(J(SR0 + '.rows[1].pv')), r2(J(SR0 + '.rows[1].ps')), J(SR0 + '.rows[0].ps')], [38.12, 49.35, -11.23, 0]);
+  check('calculation: rectangular smooth elbow C 0.21 at 10 m/s gives 12.642 Pa each and 25.284 Pa for two; a dash gives no pressure', [rd(J('xrzCalc({mode: 0, k: 5, idx: [2, 3], V: 10, rho: 1.204, n: 2}).dp')), rd(J('xrzCalc({mode: 0, k: 5, idx: [2, 3], V: 10, rho: 1.204, n: 2}).total')), J('xrzCalc({mode: 0, k: 1, idx: [0, 0], V: 10, rho: 1.204, n: 1}).dp')], [12.642, 25.284, null]);
+  check('KRe printed with A-7 (C): D 100 mm, V 10 m/s gives Re = 66.4 x 100 x 10 = 66400, node 6 x 10^4, KRe 1.09, so 90 degree C = 1.2 x 1.09 = 1.308; D 400 mm gives Re 265600 and KRe 1.0; Re 9960 is below the printed 10^4 so KRe is null and C stays 1.2', [rd(J('xrzCalc({mode: 0, k: 2, idx: [5], V: 10, rho: 1.204, n: 1, D: 100}).C')), J('xrzCalc({mode: 0, k: 2, idx: [5], V: 10, rho: 1.204, n: 1, D: 100}).kre.K'), J('xrzCalc({mode: 0, k: 2, idx: [5], V: 10, rho: 1.204, n: 1, D: 400}).kre.K'), J('xrzCalc({mode: 0, k: 2, idx: [5], V: 1.5, rho: 1.204, n: 1, D: 100}).kre.K'), rd(J('xrzCalc({mode: 0, k: 2, idx: [5], V: 1.5, rho: 1.204, n: 1, D: 100}).C'))], [1.308, 1.09, 1.0, null, 1.2]);
+  check('KRe printed with A-7 (F): W 100 mm, H/W 1.0 gives D = 100 mm, V 5 m/s Re 33200 node 3; R/W 1.0 (C 0.21) uses the >=0.75 row 1.64 so 0.21 x 1.64 = 0.3444; R/W 0.5 uses row 1.19 so 1.2 x 1.19 = 1.428; large Re 14 x 10^4 gives 1.15 for R/W 1.0 and 1.0 for R/W 0.5', [rd(J('xrzCalc({mode: 0, k: 5, idx: [2, 3], V: 5, rho: 1.204, n: 1, W: 100}).C')), rd(J('xrzCalc({mode: 0, k: 5, idx: [0, 3], V: 5, rho: 1.204, n: 1, W: 100}).C')), J('xrzKRe(5, [2, 3], 0, 100, 21.1).K'), J('xrzKRe(5, [0, 3], 0, 100, 21.1).K')], [0.3444, 1.428, 1.15, 1.0]);
+  check('screen correction Note 9: A-12 (B) R/D 0.05 C 0.40 with A-14 (A) n 0.50 C 1.7, As/A 1 gives 2.1 and As/A 2 gives 0.40 + 1.7/4 = 0.825; Note 10: A-13 (C) As/A 4 at 60 degrees C 1.0 with A-14 (B) t/D 0.2 and n 0.50 C 3.8 gives 1.0 + 3.8/16 = 1.2375; no screen leaves C unchanged', [rd(J('xrzCalc({mode: 0, k: 8, idx: [5], V: 10, rho: 1.204, n: 1, sc: 1, scn: 2, sct: 0, asa: 1}).C')), rd(J('xrzCalc({mode: 0, k: 8, idx: [5], V: 10, rho: 1.204, n: 1, sc: 1, scn: 2, sct: 0, asa: 2}).C')), rd(J('xrzCalc({mode: 0, k: 11, idx: [1, 4], V: 10, rho: 1.204, n: 1, sc: 2, scn: 4, sct: 1, asa: 1}).C')), rd(J('xrzCalc({mode: 0, k: 8, idx: [5], V: 10, rho: 1.204, n: 1, sc: 0, asa: 1}).C'))], [2.1, 0.825, 1.2375, 0.4]);
+}
+let tt;
+w.renderCalc('ductfit'); w.calcResult('ductfit'); tt = txt(w, 'xrz_results');
+check('the table mode opens on the round smooth elbow (C 0.000 for the 0 degree angle factor) and only its group is visible', [tt.includes('A-7 (A)'), tt.includes('0.000'), doc.getElementById('xrz_g0').style.display === '', doc.getElementById('xrz_g1').style.display === 'none', doc.getElementById('xrz_fg0').style.display === '', doc.getElementById('xrz_fg5').style.display === 'none'], [true, true, true, true, true, true]);
+set('xrz_k', '5'); set('xrz_f5_0', '2'); set('xrz_f5_1', '3'); set('xrz_v', '10'); set('xrz_n', '2'); w.calcResult('ductfit'); tt = txt(w, 'xrz_results');
+check('rectangular smooth radius elbow R/W 1.0 and H/W 1.0 shows 0.210, 60.2 Pa, 12.6 Pa and 25.3 Pa for two', [tt.includes('0.210'), tt.includes('60.2'), tt.includes('12.6'), tt.includes('25.3'), doc.getElementById('xrz_fg5').style.display === ''], [true, true, true, true, true]);
+set('xrz_k', '1'); set('xrz_f1_0', '0'); set('xrz_f1_1', '0'); w.calcResult('ductfit'); tt = txt(w, 'xrz_results');
+check('five piece elbow with R/D 0.5 shows the dash message', [tt.includes('لا قيمة مطبوعة')], [true]);
+set('xrz_m', '1'); set('xrz_q1', '1140'); set('xrz_d1', '375'); set('xrz_q2', '1140'); set('xrz_l', '6'); set('xrz_c', '0.13'); set('xrz_it', '3'); w.calcResult('ductfit'); tt = txt(w, 'xrz_results');
+check('the static regain mode shows the iterations, the chosen diameter and hides the table group', [tt.includes('المحاولة 1'), tt.includes('المحاولة 3'), tt.includes('القطر المختار'), tt.includes('الأقرب إلى الصفر'), doc.getElementById('xrz_g1').style.display === '', doc.getElementById('xrz_g0').style.display === 'none'], [true, true, true, true, true, true]);
+set('xrz_m', '0'); set('xrz_k', '2'); set('xrz_f2_0', '5'); set('xrz_dia', '100'); set('xrz_v', '10'); w.calcResult('ductfit'); tt = txt(w, 'xrz_results');
+check('round mitered elbow 90 degrees with D 100 mm shows KRe 1.09 and C 1.308 and the KRe group is visible', [tt.includes('1.09'), tt.includes('1.308'), doc.getElementById('xrz_gk').style.display === '', doc.getElementById('xrz_gs').style.display === 'none'], [true, true, true, true]);
+set('xrz_k', '8'); set('xrz_f8_0', '5'); set('xrz_sc', '1'); set('xrz_scn', '2'); set('xrz_asa', '2'); w.calcResult('ductfit'); tt = txt(w, 'xrz_results');
+check('bellmouth entry R/D 0.05 with a screen n 0.50 and As/A 2 shows 0.825 and the screen group is visible', [tt.includes('0.825'), doc.getElementById('xrz_gs').style.display === '', doc.getElementById('xrz_gsa').style.display === '', doc.getElementById('xrz_gasa').style.display === ''], [true, true, true, true]);
+set('xrz_sc', '0'); set('xrz_k', '1'); set('xrz_f1_0', '0'); set('xrz_f1_1', '0');
+set('xrz_m', '0'); w.calcResult('ductfit'); tt = txt(w, 'xrz_results');
+check('switching back to the table mode restores the dash message for the five piece elbow', [tt.includes('لا قيمة مطبوعة'), doc.getElementById('xrz_g0').style.display === ''], [true, true]);
+}
+
+// ---------- part nf5000b: NFPA 5000-2015 exterior walls Table 7.3.2.1 (PDF 15701), unprotected openings Tables 7.3.5(a) and 7.3.5(b) and protectives Table 7.3.5.5 (PDF 15702), clauses 7.3.2 to 7.3.5.5 (PDF 15700-15701), read from the page images 2026-12-10 ----------
+{
+w = boot('sa'); doc = w.document;
+const J = x => JSON.parse(w.eval('JSON.stringify(' + x + ')'));
+const set = (id, val) => { w.document.getElementById(id).value = val; };
+const R = x => x === null ? null : Math.round(x * 1e4) / 1e4;
+const C = o => J('xscCalc(' + JSON.stringify(o) + ')');
+{
+  // data
+  check('Table 7.3.2.1 has four occupancy rows with 1,1,0,0 / 2,1,0,0 / Chapter 34 / 3,2,1,0 hr and opening tables a, b, c34, b', [J('XSC_OCC.length'), J('XSC_OCC.map(o => o[2])'), J('XSC_OCC.map(o => o[3])')], [4, [[1, 1, 0, 0], [2, 1, 0, 0], null, [3, 2, 1, 0]], ['a', 'b', 'c34', 'b']]);
+  check('Table 7.3.5(a) has 9 rows and Table 7.3.5(b) 13 rows of 19 columns, columns 100 to 20,000 ft2', [J('XSC_A.length'), J('XSC_B.length'), J('XSC_A.every(r => r.length === 19)'), J('XSC_B.every(r => r.length === 19)'), J('XSC_COLS[0]'), J('XSC_COLS[18]'), J('XSC_ROWS_A.join()'), J('XSC_ROWS_B.join()')], [9, 13, true, true, 100, 20000, '0,3,4,5,6,7,8,9,10', '0,3,4,5,6,7,8,9,10,15,20,25,30']);
+  check('Table 7.3.5(a) rows 0 and 3 are all 0 and row 10 prints 55,40,33,28,25,21,19,17,16,15,14,13,12,11,10,9,9,8,7', [J('XSC_A[0].every(x => x === 0)'), J('XSC_A[1].every(x => x === 0)'), J('XSC_A[8].join()')], [true, true, '55,40,33,28,25,21,19,17,16,15,14,13,12,11,10,9,9,8,7']);
+  check('Table 7.3.5(a) rows 4 to 9 first eight columns as printed', [J('XSC_A[2].slice(0, 8).join()'), J('XSC_A[3].slice(0, 8).join()'), J('XSC_A[4].slice(0, 8).join()'), J('XSC_A[5].slice(0, 8).join()'), J('XSC_A[6].slice(0, 8).join()'), J('XSC_A[7].slice(0, 8).join()')], ['9,8,8,8,8,7,7,7', '12,11,10,9,9,9,8,8', '18,15,13,12,11,10,10,9', '25,20,17,15,14,12,11,11', '33,25,21,19,17,15,14,13', '43,32,27,23,21,18,16,15']);
+  check('Table 7.3.5(a) last five columns (2500, 3500, 5000, 10,000, >=20,000) for rows 4 to 10', [J('XSC_A.slice(2).map(r => r.slice(14).join(" "))')], [['7 7 7 7 7', '7 7 7 7 7', '8 7 7 7 7', '8 8 8 7 7', '9 8 8 7 7', '9 9 8 8 7', '10 9 9 8 7']]);
+  check('Table 7.3.5(b) rows 15 to 30 print 69/48/.., 100/91/.., 100/100/100/91/.. and 100/100/100/100/100/86/..', [J('XSC_B[9].join()'), J('XSC_B[10].join()'), J('XSC_B[11].join()'), J('XSC_B[12].join()')], ['69,48,38,31,27,21,18,16,14,13,12,12,9,8,7,6,6,5,4', '100,91,70,57,48,38,31,27,24,22,20,18,16,12,10,9,7,6,5', '100,100,100,91,77,59,48,41,36,32,29,27,20,16,14,11,9,7,5', '100,100,100,100,100,86,59,56,52,46,42,38,27,22,18,15,12,8,6']);
+  check('Table 7.3.5(b) rows 4 to 10 as printed', [J('XSC_B[2].join()'), J('XSC_B[3].join()'), J('XSC_B[4].join()'), J('XSC_B[5].join()'), J('XSC_B[6].join()'), J('XSC_B[7].join()'), J('XSC_B[8].join()')], ['4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4', '6,5,5,5,5,4,4,4,4,4,4,4,4,4,4,4,4,4,4', '9,7,7,6,6,5,5,5,5,4,4,4,4,4,4,4,4,4,4', '12,10,8,8,7,6,6,5,5,5,5,5,4,4,4,4,4,4,4', '17,13,11,9,9,7,7,6,6,6,5,5,5,4,4,4,4,4,4', '21,16,13,12,10,9,8,7,7,7,6,6,5,5,5,4,4,4,4', '27,20,16,14,12,11,9,8,8,7,7,7,6,5,5,5,4,4,4']);
+  check('both opening tables never rise with area and never fall with separation', [J('[XSC_A, XSC_B].every(T => T.every(r => r.every((x, i) => i === 0 || x <= r[i - 1])) && T.every((r, k) => k === 0 || r.every((x, i) => x >= T[k - 1][i])))')], [true]);
+  check('Table 7.3.5.5 maps 2 hr to 1½ hr and 1 hr to ¾ hr', [J('XSC_PROT')], [[[2, '1½'], [1, '¾']]]);
+}
+{
+  // mode 0 : Table 7.3.2.1 by horizontal separation (m)
+  const rt = (occ, s, extra) => { const r = C(Object.assign({m: 0, occ, s}, extra || {})); return [r.band, r.t7321, r.req]; };
+  check('low hazard row: 2 m is band 1 and needs 1 hr with protectives 3/4 hr', [rt(0, 2), C({m: 0, occ: 0, s: 2}).p755], [[1, 1, 1], '¾']);
+  check('bands are decided in ft (5, 10, 30 ft = 1.524, 3.048, 9.144 m) inclusive on the lower band: 1.52 m (4.99 ft) is band 0, 1.53 m band 1, 3.05 m (10.007 ft) band 2, 3.04 m band 1, 9.144 m band 2, 9.15 m band 3', [rt(0, 1.5), rt(0, 1.52), rt(0, 1.524), rt(0, 1.53), rt(0, 3.04), rt(0, 3.048), rt(0, 3.05), rt(0, 9.144), rt(0, 9.15)], [[0, 1, 1], [0, 1, 1], [0, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1], [2, 0, 0], [2, 0, 0], [3, 0, 0]]);
+  check('mercantile 1.52 m (4.99 ft) needs 2 hr and 3.03 m (9.94 ft) needs 1 hr', [rt(1, 1.52), rt(1, 3.03)], [[0, 2, 2], [1, 1, 1]]);
+  check('mercantile row prints 2, 1, 0, 0', [rt(1, 1), rt(1, 2.5), rt(1, 5), rt(1, 20)], [[0, 2, 2], [1, 1, 1], [2, 0, 0], [3, 0, 0]]);
+  check('high hazard PL4 and PL5 row prints 3, 2, 1, 0', [rt(3, 1), rt(3, 2), rt(3, 5), rt(3, 10)], [[0, 3, 3], [1, 2, 2], [2, 1, 1], [3, 0, 0]]);
+  check('high hazard PL1 to PL3 row refers to Chapter 34 so there is no value', [rt(2, 1), rt(2, 100)], [[0, null, null], [3, null, null]]);
+  check('7.3.2.1 takes the greater of Table 7.2.1.1 and Table 7.3.2.1', [rt(0, 5, {r721: 2}), rt(0, 2, {r721: 0.5}), rt(1, 1, {r721: 1})], [[2, 0, 2], [1, 1, 1], [0, 2, 2]]);
+  check('7.3.2.2 exempts a one- or two-family dwelling above 1525 mm and keeps Table 7.2.1.1 only', [C({m: 0, occ: 0, s: 1.6, dw: 1, r721: 1}).dwEx, C({m: 0, occ: 0, s: 1.6, dw: 1, r721: 1}).req, C({m: 0, occ: 0, s: 1.5, dw: 1, r721: 1}).dwEx, C({m: 0, occ: 0, s: 1.5, dw: 1, r721: 0}).req, C({m: 0, occ: 0, s: 1.6, dw: 0, r721: 0}).req], [true, 1, false, 1, 1]);
+  check('Table 7.3.5.5 protective rating is only given for a required 1 hr or 2 hr wall', [C({m: 0, occ: 1, s: 1}).p755, C({m: 0, occ: 1, s: 2.5}).p755, C({m: 0, occ: 1, s: 5}).p755, C({m: 0, occ: 3, s: 1}).p755], ['1½', '¾', null, null]);
+  check('mode 2 gives 1½ for a 2 hr wall and ¾ for a 1 hr wall', [C({m: 2, occ: 0, wall: 2}).prot, C({m: 2, occ: 0, wall: 1}).prot], ['1½', '¾']);
+}
+{
+  // mode 1 : openings
+  const O = o => C(Object.assign({m: 1, occ: 0, s: 2, A: 50, L: 20, H: 3, op: 4, dbl: 0}, o));
+  let r = O({});
+  check('low hazard 2 m (6.56 ft) and 50 m2 (538 ft2) selects row 6 ft and column 600 ft2 giving 9 %; 4 of 60 m2 is 6.67 % and passes', [R(r.sft), R(r.aft), r.rowFt, r.colFt2, r.base, r.allow, R(r.wallA), R(r.pctAct), r.ok], [6.5617, 538.1955, 6, 600, 9, 9, 60, 6.6667, true]);
+  r = O({op: 10});
+  check('10 m2 of 60 m2 is 16.67 %: fails at 9 % and passes after doubling to 18 % (sprinklers or listed protectives)', [r.ok, O({op: 10, dbl: 1}).allow, O({op: 10, dbl: 1}).ok, O({op: 10, dbl: 2}).ok], [false, 18, true, true]);
+  check('both doubling conditions double only once; 12 m2 (20 %) still fails 18 %', [O({op: 12, dbl: 3}).allow, O({op: 12, dbl: 3}).ok], [18, false]);
+  r = O({occ: 1, s: 4, A: 100});
+  check('table (b) 4 m (13.12 ft) uses row 10 ft and 100 m2 (1076 ft2) uses column 1500 ft2 giving 6 %', [r.tbl, r.rowFt, r.colFt2, r.base], ['b', 10, 1500, 6]);
+  r = O({s: 3.5});
+  check('table (a) above 10 ft is 100 % (printed row >10), also after doubling', [r.rowFt, r.base, r.allow, O({s: 3.5, dbl: 1}).allow], [null, 100, 100, 100]);
+  check('separation below 3 ft: row 0 gives 0 %, so any opening fails and zero passes', [O({s: 0.5}).base, O({s: 0.5, op: 1}).ok, O({s: 0.5, op: 0}).ok, O({s: 0.9144}).rowFt, O({s: 1.2}).rowFt, O({s: 1.2}).base], [0, false, true, 3, 3, 0]);
+  check('4.5 ft takes row 4 ft giving 7 % at 600 ft2', [O({s: 1.3716}).rowFt, O({s: 1.3716}).base], [4, 7]);
+  check('exactly 10 ft (3.048 m) is still row 10 ft: 17 % at 600 ft2', [O({s: 3.048}).rowFt, O({s: 3.048}).base], [10, 17]);
+  check('area below the first column uses 100 ft2 (18 % at row 6); at and above 20,000 ft2 uses the last column (7 %)', [O({A: 5}).colFt2, O({A: 5}).base, O({A: 3000}).colFt2, O({A: 3000}).base, O({A: 1858.0608}).colFt2], [100, 18, 20000, 7, 20000]);
+  check('exact column area 100 ft2 (9.290304 m2) stays in column 100 giving 18 %; a little more moves to 150 giving 15 %', [O({A: 9.290304}).base, O({A: 9.3}).base], [18, 15]);
+  check('table (b) 30 ft (9.144 m) row gives 56 % at 600 ft2; 8.9 m (29.2 ft) takes row 25 giving 41 %; above 30 ft (9.2 m) is the >30 row giving 100 %', [O({occ: 1, s: 9.144}).base, O({occ: 1, s: 8.9}).base, O({occ: 1, s: 9.2}).rowFt, O({occ: 1, s: 9.2}).base], [56, 41, null, 100]);
+  check('table (b) PL4 row uses the same table b; 6 m (19.69 ft) row 15 ft at 150 ft2 gives 48', [O({occ: 3, s: 6, A: 13.9}).rowFt, O({occ: 3, s: 6, A: 13.9}).colFt2, O({occ: 3, s: 6, A: 13.9}).base], [15, 150, 48]);
+  check('high hazard PL1 to PL3 has no opening table so the result is c34 with only the actual percentage', [O({occ: 2}).c34, R(O({occ: 2}).pctAct)], [true, 6.6667]);
+  check('the opening limit has no force where Table 7.3.2.1 requires 0 hr (limitApplies false, ok null) but is applied where a rating is required', [O({occ: 1, s: 4}).limitApplies, O({occ: 1, s: 4}).ok, O({}).limitApplies, O({}).ok, O({occ: 1, s: 4}).req], [false, null, true, true, 0]);
+  check('a Table 7.2.1.1 rating entered by the user does not trigger 7.3.5: occ 1, s 5 m (16.4 ft) with r721 1 gives req 1 but no limit and no verdict', [O({occ: 1, s: 5, r721: 1}).req, O({occ: 1, s: 5, r721: 1}).limitApplies, O({occ: 1, s: 5, r721: 1, op: 50}).ok], [1, false, null]);
+  check('7.3.2.2 dwelling above 1525 mm has no opening limit even though Table 7.3.2.1 would give 1 hr; at 1.5 m it still applies; without dw it applies', [O({s: 1.6, dw: 1}).limitApplies, O({s: 1.6, dw: 1}).ok, O({s: 1.5, dw: 1}).limitApplies, O({s: 1.5, dw: 0}).limitApplies], [false, null, true, true]);
+  check('table (a) at 10.007 ft is band 2 (0 hr) and therefore has no limit, while 3.048 m (10 ft) is band 1 and the 17 % limit applies', [O({s: 3.05}).limitApplies, O({s: 3.048}).limitApplies, O({s: 3.048}).base], [false, true, 17]);
+  check('wall area is length times height (7.3.5.4) and the percentage is zero for a zero wall', [O({L: 10, H: 2.5}).wallA, O({L: 0}).pctAct], [25, 0]);
+}
+let tt;
+w.renderCalc('nf5000b'); w.calcResult('nf5000b'); tt = txt(w, 'xsc_results');
+check('default mode shows Table 7.3.2.1, 1.0 hr and the 3/4 hr protective rating, only group 0 and the common inputs visible', [tt.includes('7.3.2.1'), tt.includes('1.0 hr'), tt.includes('¾ hr'), doc.getElementById('xsc_g0').style.display === '', doc.getElementById('xsc_g1').style.display === 'none', doc.getElementById('xsc_gs').style.display === ''], [true, true, true, true, true, true]);
+set('xsc_m', '1'); w.calcResult('nf5000b'); tt = txt(w, 'xsc_results');
+check('openings mode shows 9 %, 6.67 % and Table 7.3.5(a) and shows its group', [tt.includes('9 %'), tt.includes('6.67 %'), tt.includes('7.3.5(a)'), doc.getElementById('xsc_g1').style.display === '', doc.getElementById('xsc_g0').style.display === 'none'], [true, true, true, true, true]);
+set('xsc_op', '10'); set('xsc_db', '1'); w.calcResult('nf5000b'); tt = txt(w, 'xsc_results');
+check('doubling by sprinklers shows 18 % for 16.67 %', [tt.includes('18 %'), tt.includes('16.67 %')], [true, true]);
+set('xsc_o', '1'); set('xsc_s', '4'); w.calcResult('nf5000b'); tt = txt(w, 'xsc_results');
+check('mercantile row at 4 m uses table 7.3.5(b)', [tt.includes('7.3.5(b)')], [true]);
+set('xsc_o', '2'); w.calcResult('nf5000b'); tt = txt(w, 'xsc_results');
+check('PL1 to PL3 row refers to Chapter 34 in the openings mode', [tt.includes('Chapter 34')], [true]);
+set('xsc_o', '1'); set('xsc_s', '4'); w.calcResult('nf5000b'); tt = txt(w, 'xsc_results');
+check('openings mode with no rating required shows no limit and neither tick nor cross', [tt.includes('لا حد'), tt.includes('✘'), tt.includes('✔')], [true, false, false]);
+set('xsc_o', '0'); set('xsc_s', '2'); set('xsc_dw', '1'); set('xsc_s', '1.6'); w.calcResult('nf5000b'); tt = txt(w, 'xsc_results');
+check('dwelling selector is in the common group and the exemption gives no limit in openings mode', [doc.getElementById('xsc_gs').contains(doc.getElementById('xsc_dw')), tt.includes('لا حد'), tt.includes('✘')], [true, true, false]);
+set('xsc_dw', '0'); set('xsc_o', '2'); set('xsc_s', '2'); w.calcResult('nf5000b');
+set('xsc_m', '0'); w.calcResult('nf5000b'); tt = txt(w, 'xsc_results');
+check('PL1 to PL3 row in the rating mode shows See Chapter 34', [tt.includes('See Chapter 34')], [true]);
+set('xsc_m', '2'); w.calcResult('nf5000b'); tt = txt(w, 'xsc_results');
+check('protectives mode shows 1½ hr for a 2 hr wall and hides the separation inputs', [tt.includes('1½ hr'), doc.getElementById('xsc_gs').style.display === 'none', doc.getElementById('xsc_g2').style.display === ''], [true, true, true]);
+set('xsc_w', '1'); w.calcResult('nf5000b'); tt = txt(w, 'xsc_results');
+check('protectives mode shows 3/4 hr for a 1 hr wall', [tt.includes('¾ hr')], [true]);
+}
+
+// ---------- part nfpa11hx: NFPA 11-2016 Chapter 6 high-expansion foam total flooding (Table 6.12.7.1, R = (V/T + RS) x CN x CL, read from the page images 11-28 and 11-29 on 2026-12-04) ----------
+{
+w = boot('sa'); doc = w.document;
+const J = x => JSON.parse(w.eval('JSON.stringify(' + x + ')'));
+const set = (id, val) => { w.document.getElementById(id).value = val; };
+const near = (a, b) => Math.abs(a - b) < 1e-6;
+{
+  check('constants S 0.0748, CN 1.15, CL range 1.0 to 1.2, depth 1.1 x H and H + 0.6 m, delay 30 s, venting 305 m/min', [J('XTC_S'), J('XTC_CN'), J('XTC_CL_MIN'), J('XTC_CL_TIGHT'), J('XTC_DEPTH_F'), J('XTC_DEPTH_MIN'), J('XTC_DELAY'), J('XTC_VENT')], [0.0748, 1.15, 1, 1.2, 1.1, 0.6, 30, 305]);
+  check('quantity 25 min or 4 times, minimum 15 min; maintenance 60 min unsprinklered and 30 min sprinklered', [J('XTC_Q_MAX'), J('XTC_Q_MULT'), J('XTC_Q_MIN'), J('XTC_MAINT_NS'), J('XTC_MAINT_SP')], [25, 4, 15, 60, 30]);
+  check('Table 6.12.7.1 has 7 hazard rows with the printed times', [J('XTC_T.length'), J('XTC_T.map(t => t[2].join(""))').join(',')], [7, '3253,4353,4364,7586,5465,7586,7586']);
+  check('dagger footnote only on rows 3 to 7', J('XTC_T.map(t => t[3] ? 1 : 0)').join(''), '0011111');
+  check('lookup: rubber tires type I sprinklered 8 min, flammable liquids type II unsprinklered 2 min', [J('xtcTime(5, 1, 0)'), J('xtcTime(0, 0, 1)')], [8, 2]);
+  // design example: low-density, type II(000), sprinklered, A 100 m2, H 2 m, Q 1000 L/min, CL 1.1
+  const r = J('xtcCalc({m: 0, hz: 2, cn: 0, sp: 0, A: 100, H: 2, vb: 0, Vall: 0, Veq: 0, dl: 30, Q: 1000, CL: 1.1})');
+  check('depth max(2.2, 2 + 0.6) = 2.6 m, V 260, T 4, RS 74.8, R = (65 + 74.8) x 1.15 x 1.1 = 176.847', [near(r.d, 2.6), near(r.V, 260), r.T, near(r.RS, 74.8), near(r.R, 176.847)], [true, true, 4, true, true]);
+  check('4V/R = 5.88 so the 15 min minimum governs: foam 15 x 176.847 = 2652.705 m3, maintenance 30 min', [near(r.dur, 15), near(r.foam, 2652.705), r.maint], [true, true, 30]);
+  check('H 0.4 m gives depth max(0.44, 1.0) = 1.0 m; H 10 m gives 11 m (1.1 x H governs above 6 m)', [near(J('xtcCalc({m: 0, hz: 2, cn: 0, sp: 0, A: 10, H: 0.4, vb: 0, Vall: 0, Veq: 0, dl: 30, Q: 0, CL: 1})').d, 1.0), near(J('xtcCalc({m: 0, hz: 2, cn: 0, sp: 0, A: 10, H: 10, vb: 0, Vall: 0, Veq: 0, dl: 30, Q: 0, CL: 1})').d, 11)], [true, true]);
+  // unsprinklered, type I, flammable liquid 3 min, delay 90 s deducts 1 min, entire volume 600 less 50
+  const u = J('xtcCalc({m: 0, hz: 0, cn: 1, sp: 1, A: 0, H: 0, vb: 1, Vall: 600, Veq: 50, dl: 90, Q: 500, CL: 1})');
+  check('unsprinklered: T 3 - 1 = 2, V 550, RS ignored, R = 275 x 1.15 = 316.25, maintenance 60', [near(u.T, 2), near(u.V, 550), u.RS, near(u.R, 316.25), u.maint], [true, true, 0, true, 60]);
+  const l = J('xtcCalc({m: 2, sp: 1, V2: 1000, T2: 10, Q: 0, CL: 1})');
+  check('formula mode V 1000, T 10: R = 100 x 1.15 = 115; 4V/R = 34.78 so 25 min cap; foam 2875', [near(l.R, 115), near(l.dur, 25), near(l.foam, 2875)], [true, true, true]);
+  check('formula mode sprinklered Q 100 L/min: RS 7.48, maintenance 30; same Q with sp not sprinklered: RS 0, maintenance 60; sprinklered with Q 0 still 30 min', [near(J('xtcCalc({m: 2, sp: 0, V2: 1000, T2: 10, Q: 100, CL: 1})').RS, 7.48), J('xtcCalc({m: 2, sp: 0, V2: 1000, T2: 10, Q: 100, CL: 1})').maint, J('xtcCalc({m: 2, sp: 1, V2: 1000, T2: 10, Q: 100, CL: 1})').RS, J('xtcCalc({m: 2, sp: 1, V2: 1000, T2: 10, Q: 100, CL: 1})').maint, J('xtcCalc({m: 2, sp: 0, V2: 1000, T2: 10, Q: 0, CL: 1})').maint], [true, 30, 0, 60, 30]);
+  check('errors: CL below 1, T exhausted by delay, equipment larger than volume', [J('xtcCalc({m: 2, sp: 1, V2: 10, T2: 1, Q: 0, CL: 0.9})').err, J('xtcCalc({m: 0, hz: 0, cn: 0, sp: 1, A: 10, H: 1, vb: 0, Vall: 0, Veq: 0, dl: 150, Q: 0, CL: 1})').err, J('xtcCalc({m: 0, hz: 0, cn: 0, sp: 1, A: 10, H: 1, vb: 0, Vall: 0, Veq: 99, dl: 30, Q: 0, CL: 1})').err], ['CL', 'T', 'V']);
+  const t = J('xtcCalc({m: 1, hz: 3, cn: 1, sp: 1})');
+  check('table mode: banded paper type I unsprinklered 6 min with dagger, sprinklered 8', [t.T, t.dag, t.Tsp, t.Tns], [6, true, 8, 6]);
+}
+let tt;
+w.renderCalc('nfpa11hx'); w.calcResult('nfpa11hx'); tt = txt(w, 'xtc_results');
+check('design mode shows depth 2.60, V 260.0 and the 15 min duration', [tt.includes('2.60'), tt.includes('260.0'), tt.includes('15.0')], [true, true, true]);
+set('xtc_m', '1'); w.calcResult('nfpa11hx'); tt = txt(w, 'xtc_results');
+check('table mode shows 4 min for low-density type II sprinklered and hides the design group', [tt.includes('4 min'), doc.getElementById('xtc_g0').style.display === 'none'], [true, true]);
+set('xtc_m', '2'); w.calcResult('nfpa11hx'); tt = txt(w, 'xtc_results');
+check('formula mode shows its group and hides the common selectors', [doc.getElementById('xtc_g2').style.display === '', doc.getElementById('xtc_gc').style.display === 'none', tt.includes('RS')], [true, true, true]);
+set('xtc_m', '0'); set('xtc_sp', '1'); set('xtc_vb', '0'); w.calcResult('nfpa11hx'); tt = txt(w, 'xtc_results');
+check('unsprinklered with depth x area basis shows the 6.12.6.2 warning; entire-volume basis does not', [tt.includes('6.12.6.2'), (set('xtc_vb', '1'), w.calcResult('nfpa11hx'), txt(w, 'xtc_results').includes('تنبيه'))], [true, false]);
+set('xtc_sp', '0'); set('xtc_vb', '0'); set('xtc_cl', '0.5'); w.calcResult('nfpa11hx'); tt = txt(w, 'xtc_results');
+check('CL below 1 gives the validation message', tt.includes('6.12.8.2.3.4'), true);
+}
+
+// ---------- part nfpa2010: NFPA 2010-2015 fixed aerosol fire-extinguishing systems: design application density 7.4 (safety factor 1.3), total flooding quantity m = da x fa x V (7.5.1), tee design factors Table 7.5.2.1.1, discharge time limits 7.7.1.2, other design factors 7.5.2.2 — three modes of `nfpa2010`, values read from the page images (PDF pages 15558 and 15559 of All NFPA-2016.pdf) 2026-12-04 ----------
+{
+w = boot('sa'); doc = w.document;
+const J = x => JSON.parse(w.eval('JSON.stringify(' + x + ')'));
+const set = (id, val) => { w.document.getElementById(id).value = val; };
+const R2 = x => Math.round(x * 100) / 100;
+{
+  check('Table 7.5.2.1.1 (page 2010-14): tee counts 0-4 give 1.00; 5 to 19 give 1.01, 1.02, 1.03, 1.04, 1.05, 1.06, 1.07, 1.07, 1.08, 1.09, 1.09, 1.10, 1.11, 1.11, 1.12', [J('XTD_TEE0'), J('XTD_TEE'), J('XTD_TEEMAX')], [4, [1.01, 1.02, 1.03, 1.04, 1.05, 1.06, 1.07, 1.07, 1.08, 1.09, 1.09, 1.10, 1.11, 1.11, 1.12], 19]);
+  check('xtdTee lookups: 0, 4, 5, 7, 12, 15, 19 and out of table 20', [0, 4, 5, 7, 12, 15, 19, 20].map(n => J('xtdTee(' + n + ')')), [1, 1, 1.01, 1.03, 1.07, 1.09, 1.12, null]);
+  check('7.4.2.1.1 and 7.4.2.2.1 (page 2010-14): safety factor 1.3', [J('XTD_SF')], [1.3]);
+  check('7.7.1.2.1-7.7.1.2.3 (page 2010-15): condensed 60 s, dispersed halocarbon 10 s, dispersed inert gas 60 s; 95 percent; clauses', [J('XTD_SYS.map(s => s.t)'), J('XTD_SYS.map(s => s.cl)'), J('XTD_PCT')], [[60, 10, 60], ['7.7.1.2.1', '7.7.1.2.2', '7.7.1.2.3'], 0.95]);
+  check('7.5.2.2(6) (page 2010-15): 11 percent, 915 m (3000 ft)', [J('XTD_PAMB'), J('XTD_ELEV')], [11, [915, 3000]]);
+  // m = da x fa x V: Class B, ed 100 g/m3, dispersed, 7 tees (1.03), fo 1, V 100 m3 => da 130, m = 130 x 1.03 x 100 = 13390 g
+  let r = J('xtdCalc({mode: 0, sys: 1, fuel: 1, e1: 100, e2: 0, V: 100, tees: 7, multi: true, fo: 1})');
+  check('Class B dispersed: da 130 g/m3, fa 1.03, m 13390 g = 13.39 kg = 29.52 lb', [R2(r.da), R2(r.fa), R2(r.m), R2(r.kg), R2(r.lb)], [130, 1.03, 13390, 13.39, 29.52]);
+  // condensed: no tee factor
+  r = J('xtdCalc({mode: 0, sys: 0, fuel: 0, e1: 100, e2: 0, V: 100, tees: 12, multi: true, fo: 1})');
+  check('Class A condensed ignores tee count: m = 130 x 1 x 100 = 13000 g', [R2(r.tf), R2(r.m)], [1, 13000]);
+  // mixture A+B: max(80,120) x 1.3 = 156; fo 1.1; V 50 => 156 x 1.1 x 50 = 8580
+  r = J('xtdCalc({mode: 0, sys: 0, fuel: 2, e1: 80, e2: 120, V: 50, tees: 0, fo: 1.1})');
+  check('A+B combination takes the greater density: da 156 g/m3, m 8580 g', [R2(r.da), R2(r.m)], [156, 8580]);
+  r = J('xtdCalc({mode: 0, sys: 1, fuel: 3, e1: 60, e2: 0, V: 10, tees: 25, multi: true, fo: 1})');
+  check('tee count 25 is outside Table 7.5.2.1.1 so no quantity is computed', [r.tOut, r.m], [true, null]);
+  // 7.5.2.1.1: single hazard, 12 tees entered: no tee factor; m = 130 x 1 x 100 = 13000
+  r = J('xtdCalc({mode: 0, sys: 1, fuel: 1, e1: 100, e2: 0, V: 100, tees: 12, multi: false, fo: 1})');
+  check('dispersed, single hazard (multi false): tee factor not applied even with 12 tees: tf 1, m 13000 g', [r.tf, R2(r.m)], [1, 13000]);
+  r = J('xtdCalc({mode: 0, sys: 1, fuel: 0, e1: 100, e2: 0, V: 1, tees: 0, multi: false, fo: 1})');
+  check('da in lb/ft3: 130 g/m3 = 130 / 453.59237 / 35.3146667 = 0.008116 lb/ft3', [Math.round(r.daLb * 1e6) / 1e6], [0.008116]);
+  // discharge time
+  r = J('xtdCalc({mode: 1, sys: 1, t: 10, m: 13390})');
+  check('halocarbon dispersed 10 s is allowed; 95 percent of 13390 g = 12720.5 g; minimum average rate 1272.05 g/s', [r.limit, r.ok, R2(r.m95), R2(r.rate)], [10, true, 12720.5, 1272.05]);
+  check('halocarbon dispersed 11 s exceeds; condensed 60 s ok; inert 61 s exceeds', [J('xtdCalc({mode: 1, sys: 1, t: 11, m: 0})').ok, J('xtdCalc({mode: 1, sys: 0, t: 60, m: 0})').ok, J('xtdCalc({mode: 1, sys: 2, t: 61, m: 0})').ok], [false, true, false]);
+  // tee and elevation
+  r = J('xtdCalc({mode: 2, tees: 19, elev: 915})');
+  check('mode 2: 19 tees 1.12; 915 m is not above the limit; 916 m is; 915 m = 3002 ft', [r.tf, r.elevFlag, J('xtdCalc({mode: 2, tees: 3, elev: 916})').elevFlag, Math.round(r.elevFt)], [1.12, false, true, 3002]);
+}
+let tt;
+w.renderCalc('nfpa2010'); w.calcResult('nfpa2010'); tt = txt(w, 'xtd_results');
+check('default mode shows 13000 g (Class B dispersed 100 g/m3, 100 m3, 0 tees), the equation 7.5.1 and the 1.3 factor', [tt.includes('13000'), tt.includes('7.5.1'), tt.includes('1.3')], [true, true, true]);
+set('xtd_m', '1'); w.calcResult('nfpa2010'); tt = txt(w, 'xtd_results');
+check('discharge mode shows the 60 s limit for condensed and only its group is visible', [tt.includes('60'), tt.includes('7.7.1.2'), doc.getElementById('xtd_g1').style.display === '', doc.getElementById('xtd_g0').style.display === 'none'], [true, true, true, true]);
+set('xtd_m', '2'); set('xtd_tc2', '10'); w.calcResult('nfpa2010'); tt = txt(w, 'xtd_results');
+check('tee mode shows factor 1.06 for 10 tees and Table 7.5.2.1.1', [tt.includes('1.06'), tt.includes('7.5.2.1.1'), doc.getElementById('xtd_g2').style.display === ''], [true, true, true]);
+set('xtd_m', '0'); w.calcResult('nfpa2010'); tt = txt(w, 'xtd_results');
+check('switching back to the quantity mode works', [tt.includes('13000'), doc.getElementById('xtd_g0').style.display === ''], [true, true]);
+}
+
+// ---------- part nfpa55b: NFPA 55-2016 Table 9.3.2 (bulk liquid oxygen) and Table 11.3.2.2 (bulk liquefied hydrogen) separation distances, read from the page images 2026-12-10 ----------
+{
+w = boot('sa'); doc = w.document;
+const J = x => JSON.parse(w.eval('JSON.stringify(' + x + ')'));
+const set = (id, val) => { w.document.getElementById(id).value = val; };
+{
+  check('Table 9.3.2 has 26 lines; item 9 prints no distance (See 8.13.2.7)', [J('XTE_LOX.length'), J('XTE_LOX[8][0]'), J('XTE_LOX[8][3]')], [26, '9', null]);
+  check('Table 9.3.2 first rows ft: 1, 50, 10, 5, 10, 50, 50, 10', J('XTE_LOX.slice(0, 8).map(e => e[3])'), [1, 50, 10, 5, 10, 50, 50, 10]);
+  check('Table 9.3.2 first rows m: 0.3, 15, 3, 1.5, 3, 15, 15, 3', J('XTE_LOX.slice(0, 8).map(e => e[4])'), [0.3, 15, 3, 1.5, 3, 15, 15, 3]);
+  check('items 10a to 12e ft', J('XTE_LOX.slice(9, 19).map(e => e[3])'), [25, 50, 15, 25, 75, 25, 50, 25, 50, 50]);
+  check('items 10a to 12e m', J('XTE_LOX.slice(9, 19).map(e => e[4])'), [7.5, 15, 4.6, 7.5, 22.5, 7.5, 15, 7.5, 15, 15]);
+  check('items 14 to 18 ft and m', [J('XTE_LOX.slice(19).map(e => e[3])'), J('XTE_LOX.slice(19).map(e => e[4])')], [[25, 8, 3, 50, 5, 15, 15], [7.5, 2.5, 1, 15, 1.5, 4.6, 4.6]]);
+  check('fire barrier exemption flags are items 2, 4, 5, 8 and 10 to 14 only (9.3.2.1)', J('XTE_LOX.filter(e => e[5]).map(e => e[0])'), ['2', '4', '5', '8', '10a', '10b', '11a', '11b', '12a', '12b', '12c', '12d', '12e', '13', '14']);
+  check('Table 11.3.2.2 has 22 lines; item 1 ft 25, 50, 75 and m 7.6, 15, 23', [J('XTE_LH.length'), J('XTE_LH[0][2]'), J('XTE_LH[0][3]')], [22, [25, 50, 75], [7.6, 15, 23]]);
+}
+{
+  const r = J('xteCalc({mode: 0, ex: 1, barrier: false, iiib: false})');
+  check('LOX type III building: 50 ft = 15 m', [r.sel.id, r.sel.ft, r.sel.m], ['2', 50, 15]);
+  const b = J('xteCalc({mode: 0, ex: 1, barrier: true, iiib: false})');
+  check('with a 2 h fire barrier item 2 does not apply, but item 1 and item 3 do', [b.sel.ft, b.sel.how, b.rows[0].ft, b.rows[2].ft], [0, 'barrier', 1, 10]);
+  const c = J('xteCalc({mode: 0, ex: 10, barrier: false, iiib: true})');
+  check('Class IIIB: item 10b 50 ft is reduced to 15 ft (4.6 m); 10a 25 ft too', [c.sel.id, c.sel.ft, c.sel.m, c.rows[9].ft], ['10b', 15, 4.6, 15]);
+  const d = J('xteCalc({mode: 0, ex: 8, barrier: true, iiib: true})');
+  check('item 9 stays See 8.13.2.7', [d.sel.see, d.sel.ft], [true, null]);
+  const e = J('xteCalc({mode: 1, rg: 1, insul: true, barrier: false, iiib: false})');
+  const f = id => e.rows.find(x => x.id === id);
+  check('LH2 3501-15,000 gal insulated: lot line 50 ft -> 16.67 ft; item 7b2 75 -> 25; item 7a1 5 stays 5 with printed 1.5 m', [Math.round(f('1').ft * 100) / 100, f('7b2').ft, f('7a1').ft, f('7a1').m], [16.67, 25, 5, 1.5]);
+  check('LH2 insulated hand values: lot line 50 ft -> 16.67 ft = 5 m; 7b2 75 -> 25 ft = 7.6 m (printed); 7a2i 50 -> 16.67 ft = 5 m; 7a1 5 ft = 1.5 m; range 3 item 10 100 -> 10.2 m; item 1 range 3 -> 7.6 m', [f('1').m, f('7b2').m, f('7a2i').m, f('7a1').m, J('xteCalc({mode: 1, rg: 2, insul: true}).rows.find(x => x.id === "10").m'), J('xteCalc({mode: 1, rg: 2, insul: true}).rows.find(x => x.id === "1").m')], [5, 7.6, 5, 1.5, 10.2, 7.6]);
+  check('LH2 insulated: items 2, 4 and 8 are not reducible', [f('2').ft, f('4').ft, f('8').ft], [75, 50, 75]);
+  const g = J('xteCalc({mode: 1, rg: 2, insul: false, barrier: true, iiib: true})');
+  const h = id => g.rows.find(x => x.id === id);
+  check('LH2 over 15,000 gal: item 10 100 ft -> 15 ft for Class IIIB; lot line 75 ft (23 m) flagged barrier-permitted', [h('10').ft, h('10').m, h('1').ft, h('1').m, h('1').barrierOk, h('2').barrierOk], [15, 4.6, 75, 23, true, false]);
+  check('LH2 range 3 values item 7b2: 100 ft and 30.5 m; item 15b 7.5 m', [h('7b2').ft, h('7b2').m, h('15b').m], [100, 30.5, 7.5]);
+  check('LH2 range 1 item 6 25 ft = 7.6 m; item 13 25 ft; item 13 range 2 is 50 ft', [J('xteCalc({mode: 1, rg: 0, insul: false}).rows.find(x => x.id === "6").m'), J('xteCalc({mode: 1, rg: 0, insul: false}).rows.find(x => x.id === "13").ft'), J('xteCalc({mode: 1, rg: 1, insul: false}).rows.find(x => x.id === "13").ft')], [7.6, 25, 50]);
+}
+let tt;
+w.renderCalc('nfpa55b'); w.calcResult('nfpa55b'); tt = txt(w, 'xte_results');
+check('default LOX mode shows Table 9.3.2 and the first item, only the oxygen group is visible', [tt.includes('9.3.2'), tt.includes('1 ft'), doc.getElementById('xte_g0').style.display === '', doc.getElementById('xte_g1').style.display === 'none'], [true, true, true, true]);
+set('xte_ex', '1'); set('xte_b0', '1'); w.calcResult('nfpa55b'); tt = txt(w, 'xte_results');
+check('barrier makes item 2 not applicable', [tt.includes('لا ينطبق')], [true]);
+set('xte_m', '1'); w.calcResult('nfpa55b'); tt = txt(w, 'xte_results');
+check('LH2 mode shows Table 11.3.2.2 and hides the oxygen group', [tt.includes('11.3.2.2'), doc.getElementById('xte_g1').style.display === '', doc.getElementById('xte_g0').style.display === 'none'], [true, true, true]);
+set('xte_i1', '1'); set('xte_rg', '1'); w.calcResult('nfpa55b'); tt = txt(w, 'xte_results');
+check('insulated LH2 shows the two-thirds reduction 16.7 ft', [tt.includes('16.7')], [true]);
+set('xte_m', '0'); w.calcResult('nfpa55b'); tt = txt(w, 'xte_results');
+check('switching back to oxygen works', [tt.includes('9.3.2')], [true]);
+}
+
+// ---------- part sbc303b: SBC 303-CR-18 remaining items (mats and combined footings Eq. 8-1 to 8-11 and Table 8-3, expansive-soil measures Ch. 9, collapsible Eq. 10-3 and Tables 10-2 to 10-4, 10-8, 10-9, sabkha Ch. 11, vibratory loads Ch. 12, deep foundation limits 14.3 and Eq. 14-1, 14-2; read from the page images 2026-12-10) ----------
+{
+w = boot('sa'); doc = w.document;
+const J = x => JSON.parse(w.eval('JSON.stringify(' + x + ')'));
+const set = (id, val) => { w.document.getElementById(id).value = val; };
+const R = (x, d) => x == null ? x : Math.round(x * Math.pow(10, d)) / Math.pow(10, d);
+const C = (mode, o) => J('xtfCalc(' + JSON.stringify(Object.assign({mode}, o)) + ')');
+const X = (b, o) => Object.assign({}, b, o);
+{
+  // data
+  check('Table 8-3 rows as printed on page 43 (kr 0 rectangular 0.5, kr 0 square 0.35, kr 0.5 gives 0.1)', J('XTF_T83'), [[0, 'Rectangular base', 0.5], [0, 'Square base', 0.35], [0.5, '-', 0.1]]);
+  check('Table 10-8 Level I and Level II rows (page 57)', J('XTF_T108'), {'1': [[10, 10, 2, null, 3], [10, 10, 2, null, 3], [null, null, null, 15, null]], '2': [[20, 20, 3, null, 6], [20, 20, 3, null, 6], [null, null, null, 25, null]]});
+  check('Table 10-9 step 12 factor a (page 58): 0.1 to Zw/B 0.1, 0.3 to 0.3, 0.5 to 0.6', J('XTF_A109'), [[0.1, 0.1], [0.3, 0.3], [0.6, 0.5]]);
+  check('14.3.9.3.1 minimum effective prestress 2.80, 3.80, 4.80 MPa up to 9200 and 15500 mm (page 77)', J('XTF_PRE.map(x => x[1])'), [2.8, 3.8, 4.8]);
+  check('the calculator has eleven modes', J('XTF_MODES.length'), 11);
+
+  // mode 0: contact pressure
+  const b0 = {P: 1200, B: 3, L: 4, ex: 0.4, ey: 0, qall: 150, ratio: 1.4, Mres: 3000, Mo: 1500, Rv: 1000, c: 2.5, vv: 0.5, M0: 1000};
+  let r = C(0, b0);
+  check('Eq. 8-1: q0 = 1200/12 = 100, qmax = 100 x (1 + 6 x 0.4/4) = 160, qmin = 40 kPa, whole base in compression, 160 > 150 fails', [r.q0, R(r.qmax, 6), R(r.qminRaw, 6), r.full, r.qOk], [100, 160, 40, true, false]);
+  check('8.9.3.1 factored pressure = 150 x 1.4 = 210 kPa; 8.6.5 FS = 3000/1500 = 2 and Eq. 8-8 FS = 1000 x (2.5 - 0.5)/1000 = 2, both above 1.5', [R(r.qFact, 6), r.fsMom, r.fsMomOk, r.fs88, r.fs88Ok], [210, 2, true, 2, true]);
+  r = C(0, X(b0, {ex: 1.0}));
+  check('Eq. 8-3 (corrected, bracket in denominator as 8-4 and 8.4.5.2.2 require) and 8-4 with e = 1 m on L = 4 m (outside the middle third): qult = 2 x 1200/(3 x 3 x (2 - 1)) = 266.667 kPa, L1 = 3 x (2 - 1) = 3 m', [r.partial, R(r.qult, 3), r.L1, r.qmin, r.qOk], [true, 266.667, 3, 0, false]);
+  check('with allowable 300 kPa the partial-contact case passes', C(0, X(b0, {ex: 1.0, qall: 300})).qOk, true);
+  r = C(0, X(b0, {ey: 0.3}));
+  check('Eq. 8-2 two-way: qmax = 100 x (1 + 0.6 + 0.6) = 220 kPa, qmin = -20 so the printed 8-3 and 8-4 (one direction only) do not apply', [R(r.qmax, 6), R(r.qminRaw, 6), r.twoWayPartial, r.qUsed], [220, -20, true, null]);
+  r = C(0, X(b0, {ex: 0, ey: 1.2}));
+  check('eccentricity along B only: e = 1.2 m, qult = 2 x 1200/(3 x 4 x (1.5 - 1.2)) = 2400/3.6 = 666.667 kPa (fails the 150 kPa check), L1 = 0.9 m', [r.partial, R(r.qult, 3), R(r.L1, 6), r.qOk], [true, 666.667, 0.9, false]);
+  check('resultant at or beyond the edge (e = L/2) is flagged outside', C(0, X(b0, {ex: 2})).outside, true);
+
+  // mode 1: subgrade modulus
+  const b1 = {method: 0, kp: 50000, Bp: 0.3, Bm: 15, n: 0.5, Hc: 80, q: 200, dH: 25, Es: 30000, Bw: 10, nu: 0.3, qall: 150};
+  r = C(1, b1);
+  check('Eq. 8-5: ks = 50000 x (0.3/15)^0.5 = 7071.07, n in range, 80 m is not less than 4 x 15 m', [R(r.ks, 2), r.nOk, r.shallow], [7071.07, true, false]);
+  check('8.4.5.3.2.2.2 compressible depth under 4 x width flags lower n; n = 0.8 is outside 0.5 to 0.7', [C(1, X(b1, {Hc: 50})).shallow, C(1, X(b1, {n: 0.8})).nOk], [true, false]);
+  check('Eq. 8-6: ks = 200/(25/1000) = 8000 kN/m3', C(1, X(b1, {method: 1})).ks, 8000);
+  check('Eq. 8-7: ks = 30000/(10 x (1 - 0.09)) = 3296.70', R(C(1, X(b1, {method: 2})).ks, 2), 3296.7);
+  check('8.4.5.3.2.4: ks = 120 x 150 = 18000', C(1, X(b1, {method: 3})).ks, 18000);
+
+  // mode 2: rigidity
+  const b2 = {Ef: 25000, tf: 1, EIb: 1000000, Ew: 25000, aw: 0, hw: 3, Es: 20, Bs: 20, ks: 15000, bs: 5, Ec: 25000, Is: 0.1, s1: 6, s2: 6.5, p1: 1000, p2: 1100, bays: 3, shape: 0, dH: 40, Pmax: 2000, SDS: 0.4};
+  r = C(2, b2);
+  check('Eq. 8-10 and 8-9: EfIf = 2083333.33, EIB = 3083333.33, kr = 3083333.33/(20000 x 8000) = 0.01927, not rigid', [R(r.EfIf, 2), R(r.EIB, 2), R(r.kr, 5), r.krRigid], [2083333.33, 3083333.33, 0.01927, false]);
+  check('Eq. 8-11: lambda = (15000 x 5/(4 x 25e6 x 0.1))^0.25 = 0.29428, 1.75/lambda = 5.947 m, 3.5/lambda = 11.893 m', [R(r.lam, 5), R(r.lo, 3), R(r.hi, 3)], [0.29428, 5.947, 11.893]);
+  check('average span 6.25 m is not below 5.947 m so not rigid by 8.7.2.2; variations 7.7 % and 9.1 % are within 20 %; 8.7.3 simplified flexible method applies', [r.avg, R(r.spanVar, 4), R(r.loadVar, 4), r.rigidSpacing, r.flexSimple, r.matRigid], [6.25, 0.0769, 0.0909, false, true, false]);
+  check('Table 8-3 rectangular: reference 0.5 x 40 = 20 mm at kr 0 and 0.1 x 40 = 4 mm at kr 0.5; intermediate kr gives no printed value; 8.5.4 three-fourths = 30 mm', [r.ref0, r.ref05, r.diffTab, r.diff34], [20, 4, null, 30]);
+  check('8.10.1 tie force = 2000 x 0.4/10 = 80 kN', r.tie, 80);
+  check('square base reference 0.35 x 40 = 14 mm; total settlement above 50 mm removes the three-fourths option', [C(2, X(b2, {shape: 1})).ref0, C(2, X(b2, {dH: 60})).diff34], [14, null]);
+  r = C(2, X(b2, {EIb: 5e9}));
+  check('kr above 0.5 is a rigid mat with zero differential settlement', [r.krRigid, r.diffTab], [true, 0]);
+  check('wall term Eah3/12 = 25000 x 1000 x 0.2 x 27/12 = 11250000', C(2, X(b2, {aw: 0.2})).EIw, 11250000);
+  check('average span below 1.75/lambda with small variations is rigid by 8.7.2.2; a 40 % span variation defeats it', [C(2, X(b2, {s1: 5, s2: 5.5})).rigidSpacing, C(2, X(b2, {s1: 4, s2: 6})).rigidSpacing], [true, false]);
+
+  // mode 3: expansive measures
+  const b3 = {area: 120, joint: 4.5, voidH: 150, excl: 1.5, rho: 1, bellV: 150, ang: 0, slope: 2, slope3: 10, barrier: 1, treeD: 8, treeH: 12, comp: 95};
+  r = C(3, b3);
+  check('limits exactly at the printed values all pass: 4.5 m, 150 mm, 1.5 m, 1 %, 150 mm, 60 degrees, 2 %, 10 %, 1 m, 95 %', [r.jointOk, r.voidOk, r.exclOk, r.steelOk, r.bellOk, r.angOk, r.slopeOk, r.slope3Ok, r.barrOk, r.compOk], [true, true, true, true, true, true, true, true, true, true]);
+  check('a slab of 120 m2 needs a registered design professional; 40 m2 does not (exception below 50 m2); 50 m2 does', [r.rdp, C(3, X(b3, {area: 40})).rdp, C(3, X(b3, {area: 50})).rdp], [true, false, true]);
+  check('tree distance must exceed half the mature height: 6 m of 12 m fails, 6.1 passes', [C(3, X(b3, {treeD: 6})).treeOk, C(3, X(b3, {treeD: 6.1})).treeOk, r.treeMin], [false, true, 6]);
+  check('violations: joints 4.6 m, void 140 mm, 94 % compaction, slope 1.9 %, steel 0.9 %, bell 140 mm, other angle all fail', [C(3, X(b3, {joint: 4.6})).jointOk, C(3, X(b3, {voidH: 140})).voidOk, C(3, X(b3, {comp: 94})).compOk, C(3, X(b3, {slope: 1.9})).slopeOk, C(3, X(b3, {rho: 0.9})).steelOk, C(3, X(b3, {bellV: 140})).bellOk, C(3, X(b3, {ang: 2})).angOk], [false, false, false, false, false, false, false]);
+
+  // mode 4: collapsible test procedures
+  const b4 = {sall: 50, Bo: 2, Bp: 0.3, Zwp: 40, tp: 16, D: 300, Zwf: 180, tf: 324, tw: 100, Ptot: 5, Iinf: 0.6, dHave: 2};
+  r = C(4, b4);
+  check('Eq. 10-3: deltaD = 25 mm, deltaP = 0.25 x (1 + 2/0.3)^2 x 25 = 367.36 mm', [r.dD, R(r.dP, 2)], [25, 367.36]);
+  check('Table 10-2: Cip = 40/sqrt(16) = 10 mm/min^0.5, tp of 16 min is within about 10 to 20', [r.Cip, r.tpOk, C(4, X(b4, {tp: 25})).tpOk], [10, true, false]);
+  check('Table 10-3: Ztar = 0.5 x 300 = 150 mm, ttar = (150/10)^2 = 225 min, dt = max(2, 22.5) = 22.5 min; short test uses 2 min', [r.Ztar, r.ttar, r.dt, C(4, X(b4, {Zwp: 400})).dt], [150, 225, 22.5, 2]);
+  check('Table 10-4: Citest = 180/18 = 10, Zw = 10 x 10 = 100 mm, Zw/D = 0.3333, qcon = 5/(pi x 0.09/4) = 70.74 kPa, qave = 0.6 x 70.74 = 42.44 kPa, eave = 2/100 x 100 = 2 %', [r.Citest, r.Zw, R(r.ZwD, 4), R(r.qcon, 2), R(r.qave, 2), r.eave], [10, 100, 0.3333, 70.74, 42.44, 2]);
+
+  // mode 5: Table 10-8 and 10-9
+  const b5 = {level: 1, ft: 0, Dwdes: 3.5, Df: 2, Bm: 20, Po: 40, qave: 60, eave: 1.2, prewet: 0, dHall: 40};
+  r = C(5, b5);
+  check('Level I spread footing: 10 % higher grade beam, 10 % thicker footing, 2 bars in footing, no wall steel, 3 column bars', r.row, [10, 10, 2, null, 3]);
+  check('Zw = 3.5 - 2 = 1.5 m, Zw/B = 0.075 gives a = 0.1, Podes = 4 kPa, Ptot = 64 kPa, dHtot = 1.2/100 x 1.5 x 1000 = 18 mm within 40 mm', [r.Zw, R(r.ZwB, 4), r.a, R(r.Podes, 6), R(r.Ptot, 6), R(r.dHtot, 6), r.dHok], [1.5, 0.075, 0.1, 4, 64, 18, true]);
+  check('pre-wetting uses 15 % of the strain: 0.18 % gives 2.7 mm', R(C(5, X(b5, {prewet: 1})).dHtot, 6), 2.7);
+  check('Zw/B of 0.2 gives a = 0.3 and 0.375 gives 0.5 and above 0.6 is outside the table', [C(5, X(b5, {Bm: 7.5})).a, C(5, X(b5, {Bm: 4})).a, C(5, X(b5, {Bm: 2})).a], [0.3, 0.5, null]);
+  check('Level II strip 20 / 20 / 3 / dash / 6; Level II mat 25 % wall and floor steel; Level I mat 15 %; Level 0 has no row', [C(5, X(b5, {level: 2, ft: 1})).row, C(5, X(b5, {level: 2, ft: 2})).row, C(5, X(b5, {level: 1, ft: 2})).row, C(5, X(b5, {level: 0})).row], [[20, 20, 3, null, 6], [null, null, null, 25, null], [null, null, null, 15, null], null]);
+  check('Table 10-9 step 15 strict: dHtot 18 mm equal to the allowable 18 mm is not below it so fails, 18.1 passes', [C(5, X(b5, {dHall: 18})).dHok, C(5, X(b5, {dHall: 18.1})).dHok], [false, true]);
+  check('a total settlement above the allowable fails', C(5, X(b5, {eave: 3})).dHok, false);
+
+  // mode 6: sabkha
+  const b6 = {wt: 3, cem: 370, wc: 0.4, cover: 75, coat: 0, coatT: 300, sleeve: 0.2, gravel: 150};
+  r = C(6, b6);
+  check('water table 3 m falls in the 2.5 to 5 m case (11.3.3.4); limits exactly at 370 kg/m3, 0.4, 75 mm, 300 um, 0.2 mm all pass; no gravel cut-off needed', [r.zone, r.cemOk, r.wcCorr, r.wcSulf, r.coverOk, r.coatOk, r.sleeveOk, r.gravelNeeded], [1, true, true, true, true, true, true, false]);
+  check('depth 5 m or more is case (a), 2.5 m or less is case (c) which needs a 150 mm gravel layer', [C(6, X(b6, {wt: 5})).zone, C(6, X(b6, {wt: 6})).zone, C(6, X(b6, {wt: 2.5})).zone, C(6, X(b6, {wt: 2.5})).gravelOk, C(6, X(b6, {wt: 2, gravel: 140})).gravelOk], [0, 0, 2, true, false]);
+  check('w/c 0.43 passes sulfate (0.45) but not corrosion (0.4); cement 369 fails; catalyst-cured coating needs 240 um', [C(6, X(b6, {wc: 0.43})).wcCorr, C(6, X(b6, {wc: 0.43})).wcSulf, C(6, X(b6, {cem: 369})).cemOk, C(6, X(b6, {coat: 1, coatT: 240})).coatOk, C(6, X(b6, {coat: 1, coatT: 239})).coatOk], [false, true, false, true, false]);
+
+  // mode 7: machine foundation
+  const b7 = {mtype: 0, tune: 1, hp: 300, Wm: 400, Wf: 1300, rotM: 0, rpm: 3000, qall: 200, Bf: 3, Lf: 6, hz: 1.8, tf: 1000, fc: 30, eperp: 0.1, epar: 0.2, f: 50, fn: 30, vel: 2.5, emb: 50, pierRho: 2, tieD: 12, barD: 20, pierLeast: 600, tieS: 160, trans: 20, Fdyn: 100};
+  r = C(7, b7);
+  check('12.2.3 transient force = 0.25 x 400 = 100 kN; low-tuned bearing = 75 % of 200 = 150 kPa; centrifugal below 500 hp needs 3 x 400 = 1200 kN and 1300 passes', [r.Ftr, r.qdyn, r.wtMin, r.wtOk, r.dynReq], [100, 150, 1200, true, false]);
+  check('12.4.5: width at least 1.5 x 1.8 = 2.7 m, thickness at least 0.6 + 6/30 = 0.8 m (800 mm), f\'c 30 and ED = 6560 x sqrt(30) = 35930.6 MPa', [R(r.bMin, 6), r.bOk, R(r.tMin, 6), r.tOk, r.fcOk, R(r.ED, 1)], [2.7, true, 0.8, true, true, 35930.6]);
+  check('12.4.6: eccentricity limits 0.05 x 3 = 0.15 m and 0.05 x 6 = 0.3 m, 0.1 and 0.2 pass', [R(r.eperpMax, 6), r.eperpOk, R(r.eparMax, 6), r.eparOk], [0.15, true, 0.3, true]);
+  check('12.4.7: f/fn = 1.667 is outside 0.7 to 1.3 and above 1.3 as low-tuned requires; 12.4.8 velocity 2.5 below 3 mm/s', [R(r.fr, 4), r.forbidden, r.frOk, r.vLim, r.vOk], [1.6667, false, true, 3, true]);
+  check('12.4.3 (1): pier needs 1 to 8 percent (0.6 fails); pedestal needs only 0.5 percent (0.6 passes, 0.4 fails, 9 passes)', [C(7, X(b7, {pierRho: 0.6})).pierOk, C(7, X(b7, {ped: 1, pierRho: 0.6})).pierOk, C(7, X(b7, {ped: 1, pierRho: 0.4})).pierOk, C(7, X(b7, {ped: 1, pierRho: 9})).pierOk], [false, true, false, true]);
+  check('12.4.3: minimum steel 0.0018 x 1000 x 1000 = 1800 mm2/m; piers 2 %, ties 12 mm, tie spacing limit min(160, 288, 200) = 160 mm, fatigue 1.5 x 100 = 150 kN', [r.AsMin, r.thick, r.pierOk, r.tieOk, r.tieMax, r.tieSpOk, r.fatigue], [1800, false, true, true, 160, true, 150]);
+  r = C(7, X(b7, {mtype: 1, tune: 0, rotM: 100, rpm: 1000, f: 20, fn: 40}));
+  check('reciprocating high-tuned: 5 x 400 = 2000 kN needed (1300 fails), 12.2.5.1 FD = 0.001 x 100 x 1000^1.5 = 3162.28 as printed, bearing 50 % = 100 kPa, f/fn = 0.5 passes, velocity limit 4 mm/s, embedment 50 % passes', [r.wtMin, r.wtOk, R(r.FD, 2), r.qdyn, r.frOk, r.vLim, r.embOk], [2000, false, 3162.28, 100, true, 4, true]);
+  check('f/fn = 0.875 lies in the forbidden range 0.7 to 1.3 for either tuning; 0.7 itself is inside', [C(7, X(b7, {tune: 0, f: 35, fn: 40})).forbidden, C(7, X(b7, {tune: 0, f: 35, fn: 40})).frOk, C(7, X(b7, {f: 28, fn: 40})).forbidden], [true, false, true]);
+  check('rotating machine above 500 hp requires dynamic analysis; thickness above 1200 mm uses the ACI 207.2R-07 exception note', [C(7, X(b7, {hp: 600})).dynReq, C(7, X(b7, {tf: 1300})).thick], [true, true]);
+
+  // mode 8: deep foundation capacity
+  const b8 = {Pdrive: 360, Pd: 900, Qutest: 1800, Hd: 100, H25: 220, n: 4, Pup: 300, s: 800, d: 400, Wb: 2500, Sb: 1200, Ah: 0.2, qult: 2000, PuOth: 500, Pallow: 900, Pact: 950};
+  r = C(8, b8);
+  check('14.3.4.1.1 360 kN passes; 14.3.4.1.2 design 900 kN equals half of 1800; 14.3.4.2 limit 220/2 = 110 kN passes and the lateral test load is 200 kN', [r.driveOk, r.testMax, r.testOk, r.latMax, r.latOk, r.latTest], [true, 900, true, 110, true, 200]);
+  check('14.3.4.1.6: s = 800 mm below 3 x 400 mm; (1) 4 x 300 = 1200 kN, (2) 2/3 x 2500 + 2/3 x 1200 = 2466.67 kN, group uplift is the lesser 1200 kN', [r.grp, r.upInd, R(r.upBlock, 2), r.upGroup], [true, 1200, 2466.67, 1200]);
+  check('14.3.4.1.9 Eq. 14-1: Pu = min(0.2 x 2000, 500) = 400 kN and Pa = 200 kN; 14.3.2.3: 110 % of 900 = 990 kN and 950 passes', [r.Pu1, r.Pu, r.Pa, R(r.over, 6), r.overOk], [400, 400, 200, 990, true]);
+  check('spacing of 3 x the dimension removes the group case; 361 kN fails the driving limit; 1000 kN exceeds 110 %', [C(8, X(b8, {s: 1200})).grp, C(8, X(b8, {s: 1200})).upGroup, C(8, X(b8, {Pdrive: 361})).driveOk, C(8, X(b8, {Pact: 1000})).overOk], [false, null, false, false]);
+
+  // mode 9: dimensions
+  const b9 = {typ: 0, d: 300, Lp: 8, proj: 100, bf: 260, dep: 300, tmin: 10, E: 27000, As: 4400, tw: 6, pk: 0};
+  r = C(9, b9);
+  check('14.3.6.1 precast 300 mm above 200 mm; H-pile: projection 100 <= 14 x 10, flange 260 >= 0.8 x 300 = 240, depth 300 >= 200, thickness 10 >= 9.5', [r.dMin, r.dOk, r.hProj, r.hProjOk, r.hBf, r.hBfOk, r.hDepOk, r.hTOk, r.hOk], [200, true, 140, true, 240, true, true, true, true]);
+  check('14.3.6.3.4: 220 x 27000/1350 = 4400 mm2 needed and 4400 passes; wall 6 mm is not under 4.6 mm so no cutting shoe; 4.5 mm needs one', [r.pArea, r.pAreaOk, r.pShoe, C(9, X(b9, {tw: 4.5})).pShoe], [4400, true, false, true]);
+  check('14.3.6.2.2 uncased 300 mm shaft may be at most 30 x 0.3 = 9 m long; 10 m fails; cased and uncased minimum diameters 200 and 300 mm', [C(9, X(b9, {typ: 2})).lMax, C(9, X(b9, {typ: 2})).lOk, C(9, X(b9, {typ: 2, Lp: 10})).lOk, C(9, X(b9, {typ: 2, d: 299})).dOk, C(9, X(b9, {typ: 1, d: 200})).dOk], [9, true, false, false, true]);
+  check('14.3.6.2.3 micropile diameter 300 mm passes and 301 mm fails', [C(9, X(b9, {typ: 3})).micro, C(9, X(b9, {typ: 3, d: 301})).micro], [true, false]);
+  check('concrete-filled pipe in SDC C or D needs 4.75 mm (6 passes, 4.7 fails); mandrel-driven 2.5 mm', [C(9, X(b9, {pk: 1})).pTok, C(9, X(b9, {pk: 1, tw: 4.7})).pTok, C(9, X(b9, {pk: 2, tw: 2.5})).pTok, C(9, X(b9, {pk: 2, tw: 2.4})).pTok], [true, false, true, false]);
+
+  // mode 10: precast piles
+  const b10 = {dim: 350, wire: 5.6, nbar: 8, rho: 0.01, seis: 0, bardia: 16, sp: 120, len: 12000, pre: 3.8, fc: 40, fyh: 500, rsAct: 0.007};
+  r = C(10, b10);
+  check('14.3.9.1.1 tie wire 5.6 mm for 400 mm or less; 6 mm above 400 and below 500; 6.5 mm for 500 and larger', [r.tie, r.tieOk, C(10, X(b10, {dim: 450})).tie, C(10, X(b10, {dim: 400})).tie, C(10, X(b10, {dim: 500})).tie], [5.6, true, 6, 5.6, 6.5]);
+  check('14.3.9.3.1 prestress minimum: 12000 mm gives 3.80, 9200 gives 2.80, 9201 gives 3.80, 15500 gives 3.80, 16000 gives 4.80 MPa', [r.preMin, C(10, X(b10, {len: 9200})).preMin, C(10, X(b10, {len: 9201})).preMin, C(10, X(b10, {len: 15500})).preMin, C(10, X(b10, {len: 16000})).preMin], [3.8, 2.8, 3.8, 3.8, 4.8]);
+  check('Eq. 14-2: rs = 0.12 x 40/500 = 0.0096 governs over 0.007 so 0.007 fails and 0.0096 passes; with f\'c 20 the floor 0.007 governs', [R(r.rs, 6), R(r.rsMin, 6), r.rsOk, C(10, X(b10, {rsAct: 0.0096})).rsOk, C(10, X(b10, {fc: 20})).rsMin], [0.0096, 0.0096, false, true, 0.007]);
+  check('14.3.9.2.1 ratio 0.008 and four bars; SDC C to F needs 0.01 (0.009 fails) and spacing at most min(8 x 16, 150) = 128 mm within 3 x 350 = 1050 mm', [C(10, X(b10, {rho: 0.008})).rhoOk, C(10, X(b10, {rho: 0.008, nbar: 3})).rhoOk, C(10, X(b10, {seis: 1, rho: 0.009})).rhoOk, C(10, X(b10, {seis: 1})).rhoOk, r.seisSp, r.seisSpOk, r.seisZone], [true, false, false, true, 128, true, 1050]);
+  check('14.3.9.2.2 SDC C-F needs 9.5 mm ties: 6 mm wire passes without seismic but fails with it; 9.5 passes', [C(10, X(b10, {wire: 6, dim: 450})).tieOk, C(10, X(b10, {wire: 6, dim: 450, seis: 1})).tieOk, C(10, X(b10, {wire: 9.5, seis: 1})).tieOk, C(10, X(b10, {seis: 1})).tieReq], [true, false, true, 9.5]);
+  check('fyh below 590 MPa passes and 590 is not below', [r.fyhOk, C(10, X(b10, {fyh: 590})).fyhOk], [true, false]);
+}
+let tt;
+w.renderCalc('sbc303b'); set('xtf_m', '0'); w.calcResult('sbc303b'); tt = txt(w, 'xtf_results');
+check('the contact pressure mode shows 160 kPa as qmax, the allowable-pressure check fails and the page cites Eq. 8-1', [tt.includes('160'), tt.includes('8-1'), tt.includes('✘'), doc.getElementById('xtf_g0').style.display === '', doc.getElementById('xtf_g6').style.display === 'none'], [true, true, true, true, true]);
+set('xtf_0ex', '1'); w.calcResult('sbc303b'); tt = txt(w, 'xtf_results');
+check('with e = 1 m the triangular distribution of Eq. 8-3 is shown (266.7 kPa and L1 = 3.00 m)', [tt.includes('266'), tt.includes('8-3'), tt.includes('3.00')], [true, true, true]);
+set('xtf_m', '1'); w.calcResult('sbc303b'); tt = txt(w, 'xtf_results');
+check('the subgrade modulus mode shows 7071 for Eq. 8-5 and only its group is visible', [tt.includes('7071'), tt.includes('8-5'), doc.getElementById('xtf_g1').style.display === '', doc.getElementById('xtf_g0').style.display === 'none'], [true, true, true, true]);
+set('xtf_1method', '3'); w.calcResult('sbc303b'); tt = txt(w, 'xtf_results');
+check('120 times the allowable pressure shows 18000', tt.includes('18000'), true);
+set('xtf_m', '2'); w.calcResult('sbc303b'); tt = txt(w, 'xtf_results');
+check('the rigidity mode shows kr 0.019, the Table 8-3 reference values and the tie force 80.0 kN', [tt.includes('0.019'), tt.includes('8-3'), tt.includes('80.0')], [true, true, true]);
+set('xtf_m', '3'); w.calcResult('sbc303b'); tt = txt(w, 'xtf_results');
+check('the expansive mode lists the 4.5 m joint limit and the 95 % compaction limit', [tt.includes('4.5'), tt.includes('95'), tt.includes('9.3.3.3.1')], [true, true, true]);
+set('xtf_m', '4'); w.calcResult('sbc303b'); tt = txt(w, 'xtf_results');
+check('the collapsible test mode shows deltaP 367.4 and ttar 225.0 min', [tt.includes('367.4'), tt.includes('225.0'), tt.includes('10-3')], [true, true, true]);
+set('xtf_m', '5'); w.calcResult('sbc303b'); tt = txt(w, 'xtf_results');
+check('the Table 10-8 mode shows Level I values 10 percent higher and the factor a = 0.1', [tt.includes('10 % أعلى'), tt.includes('0.1'), tt.includes('10-9')], [true, true, true]);
+set('xtf_5level', '2'); set('xtf_5ft', '2'); w.calcResult('sbc303b'); tt = txt(w, 'xtf_results');
+check('Level II mat shows 25 % extra steel in wall and floor and Figure 10.1', [tt.includes('25 %'), tt.includes('10.1')], [true, true]);
+set('xtf_m', '6'); w.calcResult('sbc303b'); tt = txt(w, 'xtf_results');
+check('the sabkha mode with 3 m water table cites 11.3.3.4 and the 370 kg/m3 cement limit', [tt.includes('11.3.3.4'), tt.includes('370'), doc.getElementById('xtf_g6').style.display === ''], [true, true, true]);
+set('xtf_6wt', '2'); w.calcResult('sbc303b'); tt = txt(w, 'xtf_results');
+check('with 2 m water table the 11.3.3.5 gravel cut-off check appears', [tt.includes('11.3.3.5'), tt.includes('150')], [true, true]);
+set('xtf_m', '7'); w.calcResult('sbc303b'); tt = txt(w, 'xtf_results');
+check('the machine foundation mode shows the 0.7 to 1.3 frequency rule and ED 35931', [tt.includes('0.7'), tt.includes('35931'), tt.includes('12-2')], [true, true, true]);
+set('xtf_m', '8'); w.calcResult('sbc303b'); tt = txt(w, 'xtf_results');
+check('the deep foundation capacity mode shows Eq. 14-1 with Pa 200', [tt.includes('14-1'), tt.includes('200')], [true, true]);
+set('xtf_m', '9'); w.calcResult('sbc303b'); tt = txt(w, 'xtf_results');
+check('the dimensions mode cites 14.3.6.1 and 220 mm2 per 1350 N·m', [tt.includes('14.3.6.1'), tt.includes('1350')], [true, true]);
+set('xtf_m', '10'); w.calcResult('sbc303b'); tt = txt(w, 'xtf_results');
+check('the precast pile mode shows the 3.80 MPa prestress and Eq. 14-2', [tt.includes('3.80'), tt.includes('14-2')], [true, true]);
+set('xtf_m', '0'); w.calcResult('sbc303b'); tt = txt(w, 'xtf_results');
+check('switching back to the first mode works after the others', [doc.getElementById('xtf_g0').style.display === '', doc.getElementById('xtf_g10').style.display === 'none'], [true, true]);
+}
+
 console.log(fail ? `\n${fail} FAIL` : '\nall ok');
 if (errors.length) { console.log('jsdom errors:', errors.slice(0, 5)); fail++; }
 process.exit(fail ? 1 : 0);
