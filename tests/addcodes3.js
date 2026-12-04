@@ -4547,6 +4547,486 @@ set('xtf_m', '0'); w.calcResult('sbc303b'); tt = txt(w, 'xtf_results');
 check('switching back to the first mode works after the others', [doc.getElementById('xtf_g0').style.display === '', doc.getElementById('xtf_g10').style.display === 'none'], [true, true]);
 }
 
+// ---------- part nfpa30a: NFPA 30A-2015 motor fuel dispensing facilities and repair garages: aboveground tank capacities and Table 4.3.2.4 separations, dispenser/pump/vent distances, ventilation rates, Table 8.3.2 classified location extents (read from the page images 2026-12-11) ----------
+{
+w = boot('sa'); doc = w.document;
+const J = x => JSON.parse(w.eval('JSON.stringify(' + x + ')'));
+const set = (id, val) => { w.document.getElementById(id).value = val; };
+const R = x => Math.round(x * 1e6) / 1e6;
+{
+  check('printed limits (4.3.2.3, 4.3.2.5, 4.3.2.7 on page 2571): 12,000 gal = 45,400 L; 15,000 gal = 57,000 L in vaults; 48,000 gal = 181,700 L; 20,000 gal = 75,700 L and 80,000 gal = 304,000 L for Class II and III at fleet facilities; 6000 gal = 22,710 L', [J('XTH_LIM.ind'), J('XTH_LIM.indL'), J('XTH_LIM.vault'), J('XTH_LIM.vaultL'), J('XTH_LIM.agg'), J('XTH_LIM.aggL'), J('XTH_LIM.fleetInd'), J('XTH_LIM.fleetIndL'), J('XTH_LIM.fleetAgg'), J('XTH_LIM.fleetAggL'), J('XTH_LIM.existing'), J('XTH_LIM.existingL')], [12000, 45400, 15000, 57000, 48000, 181700, 20000, 75700, 80000, 304000, 6000, 22710]);
+  check('Table 4.3.2.4 rows as printed on page 2571: vaults 0-15,000 gal all 0; protected up to 6000 gal 5/0/15/5/3; 6001-12,000 gal 15/0/25/15/3; fire-resistant 25/25/50/25/3; other 50/50/100/50/3', [J('XTH_TK.length'), J('XTH_TK.map(t => t.slice(2))')], [5, [[0, 15000, 0, 0, 0, 0, null], [0, 6000, 5, 0, 15, 5, 3], [6001, 12000, 15, 0, 25, 15, 3], [0, 12000, 25, 25, 50, 25, 3], [0, 12000, 50, 50, 100, 50, 3]]]);
+  check('Table 8.3.2 has 48 rows; the first is Division 1 Zone 1 under the dispenser, the last is the vault Division 1 Zone 1; the aboveground and underground tank interiors are Division 1 Zone 0', [J('XTH_E.length'), J('XTH_E[0].slice(2, 4)'), J('XTH_E[47].slice(2, 4)'), J('XTH_E.filter(e => e[3] === "0").length')], [48, ['1', '1'], ['1', '1'], 2]);
+  check('distance table has 13 items; ventilation list has 8; the emergency shutoff range is 6 m to 30 m (6.7 page 2577)', [J('XTH_D.length'), J('XTH_V.length'), J('XTH_D[9].slice(2, 5)')], [13, 8, ['range', 6, 30]]);
+  check('ventilation rates (4.2.3 page 2570, 7.3.6.7(4) page 2578): 0.3 m3/min/m2 = 1 ft3/min/ft2, minimum 4 m3/min = 150 ft3/min, 4 air changes per hour', [J('XTH_VR.rate'), J('XTH_VR.rateIP'), J('XTH_VR.minFlow'), J('XTH_VR.minFlowIP'), J('XTH_VR.ach')], [0.3, 1, 4, 150, 4]);
+  const a = J('xthCalc({mode: 0, type: 3, fac: 0, capL: 30000, aggL: 60000, d: {bld: 60, disp: 20, lot: 40, pub: 20, btw: 1}})');
+  check('a 30,000 L other tank at a general facility is 7925 gal, within 12,000 gal and 48,000 gal, uses table row 4, and all separations of 15.24, 15.24, 30.48, 15.24 and 0.9144 m are met', [Math.round(a.gal), a.okInd, a.okAgg, a.row, R(a.minM.bld), R(a.minM.disp), R(a.minM.lot), R(a.minM.pub), R(a.minM.btw), a.ok.bld, a.ok.disp, a.ok.lot, a.ok.pub, a.ok.btw], [7925, true, true, 4, 15.24, 15.24, 30.48, 15.24, 0.9144, true, true, true, true, true]);
+  const b1 = J('xthCalc({mode: 0, type: 3, fac: 0, capL: 50000, aggL: 200000, d: {bld: 10, disp: 10, lot: 10, pub: 10, btw: 0.5}})');
+  check('a 50,000 L (13,209 gal) tank exceeds 12,000 gal, 200,000 L (52,834 gal) exceeds 48,000 gal, and the table gives no row above 12,000 gal', [Math.round(b1.gal), b1.okInd, Math.round(b1.aggGal), b1.okAgg, b1.row], [13209, false, 52834, false, null]);
+  const b2 = J('xthCalc({mode: 0, type: 3, fac: 2, capL: 50000, aggL: 200000, d: {}})');
+  check('a fleet facility with only Class II and III allows 20,000 gal individual and 80,000 gal aggregate, so 50,000 L and 200,000 L pass', [b2.limInd, b2.limAgg, b2.okInd, b2.okAgg, b2.fleet23], [20000, 80000, true, true, true]);
+  const b3 = J('xthCalc({mode: 0, type: 3, fac: 2, capL: 50000, aggL: 50000, d: {bld: 15, disp: 15, lot: 30, pub: 15, btw: 1}})');
+  check('4.3.2.5 with note a of Table 4.3.2.4: a 50,000 L (13,209 gal) Class II/III tank at a fleet facility uses the other-tank row 4 with 50, 50, 100, 50 and 3 ft = 15.24, 15.24, 30.48, 15.24 and 0.9144 m; 15, 15, 30 and 15 m pass, 1 m between tanks passes', [Math.round(b3.gal), b3.row, b3.minFt.bld, b3.minFt.disp, b3.minFt.lot, b3.minFt.pub, b3.minFt.btw, R(b3.minM.lot), b3.ok.bld, b3.ok.lot, b3.ok.btw], [13209, 4, 50, 50, 100, 50, 3, 30.48, false, false, true]);
+  const b4 = J('xthCalc({mode: 0, type: 1, fac: 2, capL: 75000, aggL: 75000, d: {}})');
+  check('a 75,000 L (19,813 gal) protected tank, Class II/III at a fleet facility, uses row 2 (6001-12,000 gal row extended to 20,000 gal) with 15, 0, 25, 15 and 3 ft', [Math.round(b4.gal), b4.okInd, b4.row, b4.minFt.bld, b4.minFt.disp, b4.minFt.lot, b4.minFt.pub, b4.minFt.btw], [19813, true, 2, 15, 0, 25, 15, 3]);
+  const b5 = J('xthCalc({mode: 0, type: 2, fac: 2, capL: 70000, aggL: 70000, d: {}})');
+  check('a 70,000 L (18,492 gal) fire-resistant Class II/III tank at a fleet facility uses row 3 (25, 0 by 4.3.2.6, 50, 25, 3 ft)', [Math.round(b5.gal), b5.row, b5.minFt.bld, b5.minFt.disp, b5.minFt.lot, b5.minFt.pub, b5.minFt.btw], [18492, 3, 25, 0, 50, 25, 3]);
+  const b6 = J('xthCalc({mode: 0, type: 3, fac: 2, capL: 80000, aggL: 80000, d: {}})');
+  check('80,000 L (21,134 gal) exceeds 20,000 gal: limit fails and the table gives no row', [Math.round(b6.gal), b6.okInd, b6.row], [21134, false, null]);
+  const b7 = J('xthCalc({mode: 0, type: 3, fac: 1, capL: 50000, aggL: 50000, d: {}})');
+  check('a Class I tank at a fleet facility gets no increase: 13,209 gal exceeds 12,000 gal and no table row', [b7.limInd, b7.okInd, b7.row], [12000, false, null]);
+  const c = J('xthCalc({mode: 0, type: 1, fac: 0, capL: 20000, aggL: 20000, d: {bld: 1.5, disp: 0, lot: 4.5, pub: 1.6, btw: 0.9}})');
+  check('a 20,000 L protected tank (5283 gal) uses row 1 with 1.524, 0, 4.572, 1.524 and 0.9144 m; 1.5 m to the building, 4.5 m to the lot line and 0.9 m between tanks fail and 1.6 m to the public way passes', [Math.round(c.gal), c.row, R(c.minM.bld), c.minM.disp, R(c.minM.lot), R(c.minM.pub), R(c.minM.btw), c.ok.bld, c.ok.disp, c.ok.lot, c.ok.pub, c.ok.btw], [5283, 1, 1.524, 0, 4.572, 1.524, 0.9144, false, true, false, true, false]);
+  const c2 = J('xthCalc({mode: 0, type: 1, fac: 0, capL: 30000, aggL: 30000, d: {}})');
+  check('a 30,000 L protected tank (7925 gal) uses the 6001-12,000 gal row 2 with 15, 0, 25, 15 and 3 ft', [c2.row, c2.minFt.bld, c2.minFt.disp, c2.minFt.lot, c2.minFt.pub, c2.minFt.btw], [2, 15, 0, 25, 15, 3]);
+  const d1 = J('xthCalc({mode: 0, type: 2, fac: 1, capL: 40000, aggL: 40000, d: {bld: 8, disp: 0, lot: 16, pub: 8, btw: 1}})');
+  check('at a fleet facility (4.3.2.6) a fire-resistant tank needs no dispenser separation instead of 25 ft, other distances stay 25, 50, 25 ft = 7.62, 15.24, 7.62 m; 8, 16, 8 m pass', [d1.dispWaived, d1.minFt.disp, R(d1.minM.bld), R(d1.minM.lot), R(d1.minM.pub), d1.ok.bld, d1.ok.lot, d1.ok.pub], [true, 0, 7.62, 15.24, 7.62, true, true, true]);
+  const d2 = J('xthCalc({mode: 0, type: 3, fac: 1, capL: 40000, aggL: 40000, d: {}})');
+  check('the 4.3.2.6 waiver does not apply to other NFPA 30 tanks (50 ft = 15.24 m remains)', [d2.dispWaived, d2.minFt.disp, R(d2.minM.disp)], [false, 50, 15.24]);
+  const e = J('xthCalc({mode: 0, type: 0, fac: 0, capL: 56000, aggL: 56000, d: {bld: 0, disp: 0, lot: 0, pub: 0, btw: 0}})');
+  check('a 56,000 L vault tank (14,794 gal) is within 15,000 gal and 48,000 gal, has zero separations and separate compartments (null between tanks)', [Math.round(e.gal), e.okInd, e.okAgg, e.row, e.minM.bld, e.minM.btw, e.limInd], [14794, true, true, 0, 0, null, 15000]);
+  const m1 = J('xthCalc({mode: 1, item: 9, x: 10})'), m2 = J('xthCalc({mode: 1, item: 9, x: 40})'), m3 = J('xthCalc({mode: 1, item: 0, x: 2.9})'), m4 = J('xthCalc({mode: 1, item: 10, x: 5.5})'), m5 = J('xthCalc({mode: 1, item: 12, x: 0.2})');
+  check('shutoff device at 10 m passes (6 to 30 m), at 40 m fails; dispenser 2.9 m from a property line fails 3 m; a 5.5 m hose passes the 5.5 m maximum; exhaust inlet 0.2 m is within 76-305 mm; 10 m = 32.81 ft', [m1.ok, m2.ok, m3.ok, m4.ok, m5.ok, R(m1.ft)], [true, false, false, true, true, 32.808399]);
+  const v1 = J('xthCalc({mode: 2, item: 2, area: 10, vol: 0})'), v2 = J('xthCalc({mode: 2, item: 2, area: 100, vol: 0})'), v3 = J('xthCalc({mode: 2, item: 6, area: 0, vol: 300})'), v4 = J('xthCalc({mode: 2, item: 1, area: 20, vol: 0})');
+  check('10 m2 basement: 0.3 x 10 = 3 m3/min is raised to 4 m3/min (150 ft3/min); 100 m2 gives 30 m3/min and 1076.39 ft3/min', [v1.flowSI, v1.flowIP, v1.byMin, v2.flowSI, R(v2.flowIP), v2.byMin], [4, 150, true, 30, 1076.39, false]);
+  check('300 m3 with 4 air changes per hour is 20 m3/min = 333.33 L/s = 1200 m3/h = 706.3 ft3/min; 20 m2 pit is 6 m3/min with no minimum', [v3.flowSI, R(v3.ls), v3.m3h, R(v3.flowIP), v4.flowSI, v4.byMin], [20, 333.333333, 1200, 706.294, 6, false]);
+  const t1 = J('xthCalc({mode: 3, row: 21})'), t2 = J('xthCalc({mode: 3, row: 28})');
+  check('row 22 is the outdoor remote pump above grade, Division 2 Zone 2, printed 450 m (a misprint for 450 mm); row 29 is the inside of an aboveground tank Division 1 Zone 0', [t1.div, t1.zone, t1.e[4].includes('450 m (18 in.)'), t1.e[5].includes('خطأ مطبعي'), t2.div, t2.zone], ['2', '2', true, true, '1', '0']);
+}
+let tt;
+w.renderCalc('nfpa30a'); w.calcResult('nfpa30a'); tt = txt(w, 'xth_results');
+check('default tank mode shows the other-tank row, 15.24 m and 30.48 m with 50 ft and 100 ft, and 4.3.2.4, group 0 visible', [tt.includes('Other tanks meeting the requirements of NFPA 30'), tt.includes('15.24'), tt.includes('30.48'), tt.includes('100 ft'), tt.includes('4.3.2.4'), doc.getElementById('xth_g0').style.display === '', doc.getElementById('xth_g1').style.display === 'none'], [true, true, true, true, true, true, true]);
+set('xth_cap', '50000'); w.calcResult('nfpa30a'); tt = txt(w, 'xth_results');
+check('50,000 L at a general facility is marked failed and the table gives no distances', [tt.includes('✘'), tt.includes('لا يقدم الجدول مسافات')], [true, true]);
+set('xth_ty', '2'); set('xth_fa', '1'); set('xth_cap', '40000'); w.calcResult('nfpa30a'); tt = txt(w, 'xth_results');
+check('a fleet fire-resistant tank shows the 4.3.2.6 waiver of the dispenser separation', [tt.includes('4.3.2.6')], [true]);
+set('xth_m', '1'); set('xth_di', '9'); set('xth_dx', '10'); w.calcResult('nfpa30a'); tt = txt(w, 'xth_results');
+check('distance mode shows the emergency shutoff clause 6.7 with 100 ft and a pass', [tt.includes('6.7'), tt.includes('100 ft'), tt.includes('✔'), doc.getElementById('xth_g1').style.display === '', doc.getElementById('xth_g0').style.display === 'none'], [true, true, true, true, true]);
+set('xth_dx', '40'); w.calcResult('nfpa30a'); tt = txt(w, 'xth_results');
+check('40 m for the shutoff device fails', [tt.includes('✘')], [true]);
+set('xth_m', '2'); set('xth_vi', '2'); set('xth_va', '10'); w.calcResult('nfpa30a'); tt = txt(w, 'xth_results');
+check('ventilation mode shows 4.00 m3/min and 150 ft3/min for a 10 m2 basement under 4.2.3', [tt.includes('4.00 m³/min'), tt.includes('150 ft³/min'), tt.includes('4.2.3'), doc.getElementById('xth_g2').style.display === ''], [true, true, true, true]);
+set('xth_vi', '6'); set('xth_vv', '300'); w.calcResult('nfpa30a'); tt = txt(w, 'xth_results');
+check('the 4 ACH item shows 20.00 m3/min and 8.2.1', [tt.includes('20.00 m³/min'), tt.includes('8.2.1')], [true, true]);
+set('xth_m', '3'); set('xth_er', '21'); w.calcResult('nfpa30a'); tt = txt(w, 'xth_results');
+check('classified mode shows Division 2, Zone 2 and the misprint note, group 3 visible', [tt.includes('Division 2'), tt.includes('Zone 2'), tt.includes('خطأ مطبعي'), doc.getElementById('xth_g3').style.display === '', doc.getElementById('xth_g2').style.display === 'none'], [true, true, true, true, true]);
+set('xth_m', '0'); w.calcResult('nfpa30a'); tt = txt(w, 'xth_results');
+check('switching back to the tank mode works', [tt.includes('4.3.2.4'), doc.getElementById('xth_g0').style.display === ''], [true, true]);
+}
+
+// ---------- part nfpa80a: NFPA 80A-2012 exterior fire exposure severity (Tables 4.3.5.2(a) and (b)), guide numbers (Table 4.3.7.3), separation distance (4.3.7) and roof of lower exposing building (Table 4.3.8.2) — three modes of `nfpa80a`, read from the page images (PDF pages 5797-5798) 2026-12-11 ----------
+{
+w = boot('sa'); doc = w.document;
+const J = x => JSON.parse(w.eval('JSON.stringify(' + x + ')'));
+const set = (id, val) => { w.document.getElementById(id).value = val; };
+const R = (x, d) => Math.round(x * Math.pow(10, d)) / Math.pow(10, d);
+{
+  // ---- printed data
+  check('Table 4.3.7.3 (page 5798): 17 width/height columns', J('XTI_RAT'), [1.0, 1.3, 1.6, 2.0, 2.5, 3.2, 4, 5, 6, 8, 10, 13, 16, 20, 25, 32, 40]);
+  check('Table 4.3.7.3 has 13 rows; Light 20-100 (7 rows), Moderate 10-100 (10 rows), Severe 5-100 (13 rows) as printed', [J('XTI_GN.length'), J('XTI_GN.map(r => r[0])'), J('XTI_GN.map(r => r[1])'), J('XTI_GN.map(r => r[2])')], [13, [20, 30, 40, 50, 60, 80, 100, null, null, null, null, null, null], [10, 15, 20, 25, 30, 40, 50, 60, 80, 100, null, null, null], [5, 7.5, 10, 12.5, 15, 20, 25, 30, 40, 50, 60, 80, 100]]);
+  check('Table 4.3.7.3 first column (ratio 1.0) of the 13 rows', J('XTI_GN.map(r => r[3][0])'), [0.36, 0.60, 0.76, 0.90, 1.02, 1.22, 1.39, 1.55, 1.82, 2.05, 2.26, 2.63, 2.96]);
+  check('Table 4.3.7.3 last column (ratio 40) of the 13 rows', J('XTI_GN.map(r => r[3][16])'), [0.51, 0.95, 1.34, 1.71, 2.08, 2.81, 3.53, 4.24, 5.64, 7.01, 8.34, 10.84, 13.15]);
+  check('Table 4.3.7.3 ratio 2.0 column (4th) of the 13 rows', J('XTI_GN.map(r => r[3][3])'), [0.46, 0.79, 1.02, 1.22, 1.39, 1.68, 1.93, 2.15, 2.54, 2.87, 3.17, 3.70, 4.16]);
+  check('Table 4.3.7.3 row 100/50/25 in full', J('XTI_GN[6][3]'), [1.39, 1.56, 1.74, 1.93, 2.13, 2.34, 2.55, 2.76, 2.95, 3.12, 3.26, 3.36, 3.43, 3.48, 3.51, 3.52, 3.53]);
+  check('Table 4.3.7.3 row severe 100 in full', J('XTI_GN[12][3]'), [2.96, 3.32, 3.72, 4.16, 4.65, 5.19, 5.78, 6.43, 7.13, 7.88, 8.67, 9.50, 10.33, 11.15, 11.91, 12.59, 13.15]);
+  check('every row has 17 values and values do not decrease along a row', J('XTI_GN.every(r => r[3].length === 17 && r[3].every((x, i) => i === 0 || x >= r[3][i - 1]))'), true);
+  check('4.3.7.1 1.5 m (5 ft); 4.3.7.3 factor 3', [J('XTI_ADD'), J('XTI_NOFD')], [1.5, 3]);
+  check('4.3.4.2 75 percent, 20 min; 4.3.5.3 50 percent; 4.3.7.2 I = 12.5 kW/m2', J('XTI_WALL'), {min: 20, pct: 75, light: 0.5, I: 12.5});
+  check('Table 4.3.5.2(a) kg/m2 and lb/ft2 bands; Table 4.3.5.2(b) bands (page 5797)', [J('XTI_LOAD'), J('XTI_FSI')], [[['0–34', '0–7', 0], ['35–73', '8–15', 1], ['≥74', '≥16', 2]], [['0–25', 0], ['26–75', 1], ['≥76', 2]]]);
+  check('Table 4.3.8.2 (page 5798): 1 story 7.5 m 25 ft; 2 stories 10 m 33 ft; 3 stories 12.5 m 41 ft; 4 stories 15 m 49 ft', J('XTI_ROOF'), [[1, 7.5, 25], [2, 10, 33], [3, 12.5, 41], [4, 15, 49]]);
+  // ---- severity (mode 0)
+  const s0 = J('xtiCalc({mode: 0, load: 20, fsi: 10, rapid: 0, prot: 0})');
+  check('light load and light finish give light', [s0.a, s0.b, s0.base, s0.adj], [0, 0, 0, 0]);
+  const s1 = J('xtiCalc({mode: 0, load: 34, fsi: 75, rapid: 0, prot: 0})');
+  check('34 kg/m2 is light, flame spread 75 is moderate; the more severe governs', [s1.a, s1.b, s1.base], [0, 1, 1]);
+  const s2 = J('xtiCalc({mode: 0, load: 35, fsi: 20, rapid: 0, prot: 0})');
+  check('35 kg/m2 is moderate', [s2.a, s2.b, s2.base], [1, 0, 1]);
+  const s3 = J('xtiCalc({mode: 0, load: 74, fsi: 76, rapid: 0, prot: 1})');
+  check('74 kg/m2 and 76 are severe; protected openings reduce severe to moderate (4.3.5.3)', [s3.a, s3.b, s3.base, s3.adj, s3.half], [2, 2, 2, 1, false]);
+  const s4 = J('xtiCalc({mode: 0, load: 10, fsi: 10, rapid: 1, prot: 1})');
+  check('rapidly burning materials raise light to moderate; protected moderate reduces to light', [s4.base, s4.adj, s4.half], [1, 0, false]);
+  const s5 = J('xtiCalc({mode: 0, load: 10, fsi: 10, rapid: 0, prot: 1})');
+  check('protected openings with a light severity keep light and halve the openings', [s5.base, s5.adj, s5.half], [0, 0, true]);
+  // ---- separation distance (mode 1)
+  const a = J('xtiCalc({mode: 1, sev: 1, wall: 2, pct: 50, w: 20, h: 10, prot: 0, I: 0, noOpen: 0, nofd: 0})');
+  check('moderate 50 percent, w/h = 2.0: guide number 1.93 as printed, 1.93 x 10 + 1.5 = 20.8 m', [a.ratio, a.lesser, a.g, R(a.base, 6), a.add, R(a.dist, 6), R(a.distFt, 2)], [2, 10, 1.93, 19.3, 1.5, 20.8, 68.24]);
+  const b = J('xtiCalc({mode: 1, sev: 0, wall: 2, pct: 25, w: 11.5, h: 10, prot: 0, I: 0, noOpen: 0, nofd: 0})');
+  check('light 25 percent, ratio 1.15: row interpolation 0.38 and 0.63 then 0.505; 0.505 x 10 + 1.5 = 6.55 m', [R(b.ratio, 6), R(b.g, 6), R(b.dist, 6)], [1.15, 0.505, 6.55]);
+  const c = J('xtiCalc({mode: 1, sev: 0, wall: 2, pct: 60, w: 30, h: 30, prot: 1, I: 0, noOpen: 0, nofd: 0})');
+  check('light 60 percent with protected openings is halved to 30 percent: 0.60 at ratio 1.0, no 1.5 m: 0.6 x 30 = 18 m', [c.pct, c.half, c.g, R(c.dist, 6), c.add], [30, true, 0.6, 18, 0]);
+  const d = J('xtiCalc({mode: 1, sev: 2, wall: 2, pct: 100, w: 50, h: 4, prot: 0, I: 0, noOpen: 0, nofd: 1})');
+  check('severe 100 percent, ratio 12.5: between 10 (8.67) and 13 (9.50): 8.67 + 2.5/3 x 0.83 = 9.361667; x 4 + 1.5; x 3 without fire department', [d.ratio, R(d.g, 6), R(d.dist, 5), R(d.max3, 4)], [12.5, 9.361667, 38.94667, 116.84]);
+  const e = J('xtiCalc({mode: 1, sev: 1, wall: 0, pct: 20, w: 20, h: 20, prot: 0, I: 0, noOpen: 0, nofd: 0})');
+  check('a wall that cannot resist 20 minutes is treated as 100 percent openings (4.3.4.1): moderate 100 percent ratio 1.0 = 2.05; x 20 + 1.5 = 42.5', [e.pct, e.g, R(e.dist, 6)], [100, 2.05, 42.5]);
+  const f = J('xtiCalc({mode: 1, sev: 1, wall: 1, pct: 50, w: 20, h: 20, prot: 0, I: 0, noOpen: 0, nofd: 0})');
+  check('a 20-minute wall takes the larger of 75 percent and the actual 50 percent: moderate rows 60 percent = 1.55 and 80 percent = 1.82 at ratio 1.0, so 75 percent = 1.55 + 0.75 x 0.27 = 1.7525', [f.pct, R(f.g, 6)], [75, 1.7525]);
+  const g = J('xtiCalc({mode: 1, sev: 1, wall: 2, pct: 40, w: 20, h: 20, prot: 0, I: 6.25, noOpen: 0, nofd: 0})');
+  check('4.3.7.2: I = 6.25 kW/m2 multiplies openings by 0.5: 40 percent becomes 20 percent: moderate 20 percent ratio 1.0 = 0.76', [g.If, g.pct, g.g], [0.5, 20, 0.76]);
+  const h = J('xtiCalc({mode: 1, sev: 1, wall: 2, pct: 40, w: 20, h: 20, prot: 0, I: 25, noOpen: 0, nofd: 0})');
+  check('I above 12.5 changes nothing when the exposed facade has openings', [h.If, h.pct], [1, 40]);
+  const i = J('xtiCalc({mode: 1, sev: 1, wall: 2, pct: 40, w: 20, h: 20, prot: 0, I: 25, noOpen: 1, nofd: 0})');
+  check('I = 25 with no openings in the exposed facade multiplies by 2: 40 becomes 80 percent: 1.82', [i.If, i.pct, i.g], [2, 80, 1.82]);
+  const k = J('xtiCalc({mode: 1, sev: 0, wall: 2, pct: 10, w: 20, h: 20, prot: 0, I: 0, noOpen: 0, nofd: 0})');
+  check('light 10 percent is below the lowest printed light row (20 percent): no value is produced', [k.gn.ok, k.gn.why, k.g === undefined], [false, 'lo', true]);
+  const l = J('xtiCalc({mode: 1, sev: 1, wall: 2, pct: 40, w: 100, h: 2, prot: 0, I: 0, noOpen: 0, nofd: 0})');
+  check('ratio 50 is beyond the printed 40: no value is produced', [l.ratio, l.gn.ok, l.gn.why], [50, false, 'rhi']);
+  const m = J('xtiCalc({mode: 1, sev: 2, wall: 2, pct: 100, w: 40, h: 40, prot: 0, I: 0, noOpen: 0, nofd: 0})');
+  check('severe 100 percent ratio 1.0 = 2.96; x 40 + 1.5 = 119.9 m', [m.g, R(m.dist, 6)], [2.96, 119.9]);
+  // ---- roof (mode 2)
+  const n2 = J('xtiCalc({mode: 2, n: 3, sep: 12})');
+  check('3 stories: 12.5 m (41 ft); a separation of 12 m does not exceed it so 4.3.8.3 protection applies', [n2.ok, n2.m, n2.ft, n2.need], [true, 12.5, 41, true]);
+  const n3 = J('xtiCalc({mode: 2, n: 1, sep: 8})');
+  check('1 story: 7.5 m (25 ft); 8 m exceeds it so no 4.3.8.3 requirement', [n3.m, n3.ft, n3.need], [7.5, 25, false]);
+  const n4 = J('xtiCalc({mode: 2, n: 5, sep: 0})');
+  check('5 stories are not printed in Table 4.3.8.2', n4.ok, false);
+}
+let tt;
+w.renderCalc('nfpa80a'); w.calcResult('nfpa80a'); tt = txt(w, 'xti_results');
+check('default separation mode shows guide number 1.93 and 20.80 m', [tt.includes('1.93'), tt.includes('20.80'), doc.getElementById('xti_g1').style.display === '', doc.getElementById('xti_g0').style.display === 'none'], [true, true, true, true]);
+set('xti_m', '0'); w.calcResult('nfpa80a'); tt = txt(w, 'xti_results');
+check('severity mode shows both table classifications and its group only', [tt.includes('4.3.5.2(a)'), tt.includes('Moderate'), doc.getElementById('xti_g0').style.display === '', doc.getElementById('xti_g1').style.display === 'none'], [true, true, true, true]);
+set('xti_m', '2'); set('xti_st', '3'); set('xti_sp', '12'); w.calcResult('nfpa80a'); tt = txt(w, 'xti_results');
+check('roof mode shows 12.5 m and the 4.3.8.3 requirement', [tt.includes('12.5'), tt.includes('4.3.8.3'), doc.getElementById('xti_g2').style.display === ''], [true, true, true]);
+set('xti_m', '1'); set('xti_po', '10'); set('xti_sv', '0'); w.calcResult('nfpa80a'); tt = txt(w, 'xti_results');
+check('an out-of-table openings percentage is reported and not computed', [tt.includes('خارج الجدول'), doc.getElementById('xti_g1').style.display === ''], [true, true]);
+}
+
+// ---------- part nfpa654: NFPA 654-2013 / NFPA 652-2016 combustible dust thresholds, separation, housekeeping and protection limits (read from the page images PDF 10060, 10061, 10063, 10069 and text cross-check 2026-12-11) ----------
+{
+w = boot('sa'); doc = w.document;
+const J = x => JSON.parse(w.eval('JSON.stringify(' + x + ')'));
+const set = (id, val) => { w.document.getElementById(id).value = val; };
+const r3 = x => Math.round(x * 1000) / 1000, r2 = x => Math.round(x * 100) / 100, r1 = x => Math.round(x * 10) / 10;
+const C = o => J('xybCalc(' + JSON.stringify(o) + ')');
+{
+  check('printed constants: 1/32 in., 75 lb/ft3, 5 percent, 1000 ft2, 0.004, 0.02, 2000 m2, 12 m', [J('XYB_LD0') * 32, J('XYB_BD0'), J('XYB_AREA_PCT'), J('XYB_AREA_SINGLE'), J('XYB_MA_EXP'), J('XYB_MA_FIRE'), J('XYB_AFLOOR_MAX'), J('XYB_H_MAX')], [1, 75, 0.05, 1000, 0.004, 0.02, 2000, 12]);
+  check('printed Mass Method B constants: DLF 1.5, eta 0.25, rho 0.05, Pinitial 1 bar abs, D 2 m', [J('XYB_MB.DLF'), J('XYB_MB.ETA'), J('XYB_MB.RHO'), J('XYB_MB.PINIT'), J('XYB_MB.D')], [1.5, 0.25, 0.05, 1, 2]);
+  check('printed thresholds: separation 35 ft, barrier 1 h, blow-down 30 psi, volume 8 ft3, duct 4 in., 25 and 10 percent of MEC, default MEC 30 g/m3', [J('XYB_SEP_FT'), J('XYB_BARRIER_H'), J('XYB_BLOW_PSI'), J('XYB_VOL_FT3'), J('XYB_DUCT_IN'), J('XYB_ISO_PCT'), J('XYB_FAN_PCT'), J('XYB_MEC_DEF')], [35, 1, 30, 8, 4, 25, 10, 30]);
+  check('unit factors: 1 lb/ft3 = 16.018 kg/m3, 1000 ft2 = 92.903 m2, 8 ft3 = 0.227 m3, 30 psi = 206.84 kPa', [r3(J('XYB_LB_FT3')), r3(1000 * J('XYB_FT2')), r3(8 * J('XYB_FT3')), r2(30 * J('XYB_PSI'))], [16.018, 92.903, 0.227, 206.84]);
+  check('there are seven modes', J('XYB_MODES.length'), 7);
+  // layer depth: BD 500 kg/m3 = 31.214 lb/ft3 so LD = (1/32)(75)/31.214 = 0.07508 in. = 1.907 mm
+  let r = C({mode: 0, bd: 500, floor: 1000, aT: 80, dT: 2, a1: 30, d1: 3});
+  check('BD 500 kg/m3 gives LD 0.075 in. = 1.907 mm', [r.crit.adj, r3(r.crit.inch), r3(r.crit.mm)], [true, 0.075, 1.907]);
+  check('layer example: 8 percent area and 0.16 m3 exceed limits (conditions 1 and 3), conditions 2 and 4 do not', [r.c1, r.c2, r.c3, r.c4, r.hazard, r2(r.pct), r3(r.limV), r3(r.vT)], [true, false, true, false, true, 8, 0.095, 0.16]);
+  r = C({mode: 0, bd: 1300, floor: 2000, aT: 50, dT: 1, a1: 50, d1: 1});
+  check('BD above 75 lb/ft3 keeps 1/32 in. = 0.794 mm and 2.5 percent area is no hazard', [r.crit.adj, r3(r.crit.mm), r.c1, r.c2, r.c3, r.c4, r.hazard], [false, 0.794, false, false, false, false, false]);
+  r = C({mode: 0, bd: 1300, floor: 2000, aT: 50, dT: 1, a1: 100, d1: 1});
+  check('a single accumulation of 100 m2 exceeds 1000 ft2 = 92.9 m2 (conditions 2 and 4: volume 0.1 > 0.0737)', [r.c2, r.c4, r.hazard, r3(r.big)], [true, true, true, 92.903]);
+  r = C({mode: 0, bd: 1300, floor: 2000, aT: 50, dT: 0.5, a1: 0, d1: 0});
+  check('a layer thinner than the criterion does not count as area', [r.aTe, r.c1], [0, false]);
+  // mass method A
+  r = C({mode: 1, floor: 3000, h: 15, m: 50});
+  check('mass A caps A_floor at 2000 m2 and H at 12 m: Mexp 96 kg and Mfire 40 kg, 50 kg is fire hazard only', [r.af, r.H, r.mExp, r.mFire, r.expHaz, r.fireHaz], [2000, 12, 96, 40, false, true]);
+  r = C({mode: 1, floor: 500, h: 5, m: 10});
+  check('mass A: 500 m2 x 5 m gives Mexp 10 kg and Mfire 10 kg and exactly 10 kg is not above threshold', [r.mExp, r.mFire, r.expHaz, r.fireHaz], [10, 10, false, false]);
+  // mass method B: Mexp = (0.1/1.5)(0.25/7)(1000)(6)/0.25 = 57.143 ; Mfire = 0.05 x 0.25 x (1/8) x 1000 x 2 / 0.25 = 12.5
+  r = C({mode: 2, floor: 1000, h: 6, m: 30, pes: 0.1, dlf: 1.5, cw: 0.25, pmax: 7, eta: 0.25, rho: 0.05});
+  check('mass B example: Mexp 57.14 kg and Mfire 12.5 kg, 30 kg exceeds fire only', [r2(r.mExp), r.mFire, r.expHaz, r.fireHaz], [57.14, 12.5, false, true]);
+  r = C({mode: 2, floor: 1000, h: 6, m: 60, pes: 0.1, dlf: 0, cw: 0.25, pmax: 7, eta: 0, rho: 0});
+  check('mass B defaults DLF 1.5, eta 0.25, rho 0.05 when blank and 60 kg exceeds both', [r.dlf, r.eta, r.rho, r.expHaz, r.fireHaz], [1.5, 0.25, 0.05, true, true]);
+  // rho cap: rho 0.1 entered -> capped at 0.05 -> Mfire 12.5 (not 25); rho 0.03 -> 0.03x0.25x(1/8)x1000x2/0.25 = 7.5
+  r = C({mode: 2, floor: 1000, h: 6, m: 10, pes: 0.1, dlf: 1.5, cw: 0.25, pmax: 7, eta: 0.25, rho: 0.1});
+  check('mass B: rho 0.1 is capped at 0.05 (6.1.5.2): Mfire 12.5 kg, 10 kg is not a fire hazard', [r.rho, r.rhoCapped, r.mFire, r.fireHaz], [0.05, true, 12.5, false]);
+  r = C({mode: 2, floor: 1000, h: 6, m: 10, pes: 0.1, dlf: 1.5, cw: 0.25, pmax: 7, eta: 0.25, rho: 0.03});
+  check('mass B: rho 0.03 below the cap is used as entered: Mfire 7.5 kg, 10 kg exceeds it', [r.rho, r.rhoCapped, r.mFire, r.fireHaz], [0.03, false, 7.5, true]);
+  // separation
+  r = C({mode: 3, dist: 10.7, barrier: 0, hours: 1, exp68: false});
+  check('35 ft = 10.668 m: 10.7 m passes with a note about the printed 11 m; a 1 h barrier passes', [r3(r.min), r.distOk, r.warnDist, r.barOk], [10.668, true, true, true]);
+  r = C({mode: 3, dist: 10, barrier: 0, hours: 0.5, exp68: false});
+  check('10 m fails and a 0.5 h barrier fails', [r.distOk, r.barOk], [false, false]);
+  r = C({mode: 3, dist: 12, barrier: 1, hours: 0, exp68: false});
+  check('explosion barrier needs the NFPA 68 design: not designed fails, designed passes, 12 m has no warning', [r.distOk, r.warnDist, r.barOk, C({mode: 3, dist: 12, barrier: 1, hours: 0, exp68: true}).barOk], [true, false, false, true]);
+  // housekeeping
+  r = C({mode: 4, p: 200, thr: 0.8, rate: 0.1});
+  check('blow-down limit 30 psi = 206.84 kPa, 200 kPa passes, interval 0.8 / 0.1 = 8 days', [r2(r.lim), r.pOk, r.warnP, r1(r.days)], [206.84, true, false, 8]);
+  r = C({mode: 4, p: 207, thr: 0.8, rate: 0});
+  check('207 kPa exceeds the exact conversion with a note and a zero rate gives no interval', [r.pOk, r.warnP, r.days], [false, true, null]);
+  // volume limits
+  r = C({mode: 5, vol: 0.1});
+  check('0.1 m3 is below 8 ft3 = 0.227 m3', [r3(r.limM3), r.small, r.warn], [0.227, true, false]);
+  r = C({mode: 5, vol: 0.21});
+  check('0.21 m3 is below 8 ft3 but above the printed 0.2 m3 (warning)', [r.small, r.warn], [true, true]);
+  r = C({mode: 5, vol: 0.3});
+  check('0.3 m3 is not below 8 ft3', [r.small, r.warn], [false, false]);
+  // isolation exemption
+  r = C({mode: 6, metal: false, d: 80, conc: 5, mec: 0, vel: true, eq: true});
+  check('MEC default 30 g/m3: 5 g/m3 is 16.67 percent so all five conditions hold, exempt, fan not exempt and needs spark resistance', [r2(r.pct), r.mec, r.conds, r.exempt, r.fanExempt, r.spark], [16.67, 30, [true, true, true, true, true], true, false, true]);
+  r = C({mode: 6, metal: false, d: 80, conc: 2, mec: 0, vel: true, eq: true});
+  check('2 g/m3 is 6.67 percent of 30 g/m3 so the fan is exempt', [r2(r.pct), r.fanExempt, r.spark], [6.67, true, false]);
+  r = C({mode: 6, metal: false, d: 80, conc: 8, mec: 0, vel: true, eq: true});
+  check('8 g/m3 is 26.67 percent which is not below 25 percent, no exemption', [r2(r.pct), r.conds[2], r.exempt], [26.67, false, false]);
+  r = C({mode: 6, metal: true, d: 101, conc: 5, mec: 60, vel: true, eq: true});
+  check('metal dust loses the exemption; 101 mm is below 4 in. = 101.6 mm with a note; MEC 60 gives 8.33 percent', [r.conds[0], r.conds[1], r.warnD, r.exempt, r2(r.pct), r.fanExempt], [false, true, true, false, 8.33, true]);
+  check('lists have the printed clause references', [J('XYB_VENT.length'), J('XYB_VENT[0][0]'), J('XYB_HK.length'), J('XYB_HK[5][0]')], [6, '6.4.1', 7, '8.2.2.4']);
+}
+let tt;
+w.renderCalc('nfpa654'); w.calcResult('nfpa654'); tt = txt(w, 'xyb_results');
+check('the default layer depth mode shows LD 1.91 mm, the four conditions and the hazard conclusion', [tt.includes('1.91 mm'), tt.includes('الشرط 1'), tt.includes('الشرط 4'), tt.includes('6.1.3.2'), doc.getElementById('xyb_g0').style.display === '', doc.getElementById('xyb_g1').style.display === 'none'], [true, true, true, true, true, true]);
+set('xyb_m', '1'); w.calcResult('nfpa654'); tt = txt(w, 'xyb_results');
+check('mass method A shows 24.0 kg for the default room 1000 m2 x 6 m (0.004 x 1000 x 6) and 20.0 kg for fire', [tt.includes('24.0 kg'), tt.includes('20.0 kg'), tt.includes('6.1.4.1'), doc.getElementById('xyb_g1').style.display === '', doc.getElementById('xyb_g0').style.display === 'none'], [true, true, true, true, true]);
+set('xyb_m', '2'); w.calcResult('nfpa654'); tt = txt(w, 'xyb_results');
+check('mass method B shows 57.1 kg and 12.5 kg', [tt.includes('57.1 kg'), tt.includes('12.5 kg'), tt.includes('6.1.5.2'), doc.getElementById('xyb_g2').style.display === ''], [true, true, true, true]);
+set('xyb_m', '3'); w.calcResult('nfpa654'); tt = txt(w, 'xyb_results');
+check('the separation mode shows 10.67 m = 35 ft and 6.2.2.1', [tt.includes('10.67 m = 35 ft'), tt.includes('6.2.2.1'), doc.getElementById('xyb_g3').style.display === ''], [true, true, true]);
+set('xyb_m', '4'); w.calcResult('nfpa654'); tt = txt(w, 'xyb_results');
+check('the housekeeping mode shows 206.8 kPa = 30 psi, 8.0 days and 8.2.2.4', [tt.includes('206.8 kPa = 30 psi'), tt.includes('8.0 يوما'), tt.includes('8.2.2.4'), tt.includes('652 8.4.7.2')], [true, true, true, true]);
+set('xyb_m', '5'); w.calcResult('nfpa654'); tt = txt(w, 'xyb_results');
+check('the volume mode shows 0.227 m3 = 8 ft3 and the venting clauses 6.4.1', [tt.includes('0.227 m³ = 8 ft³'), tt.includes('6.4.1'), doc.getElementById('xyb_g5').style.display === ''], [true, true, true]);
+set('xyb_ty', '1'); w.calcResult('nfpa654'); tt = txt(w, 'xyb_results');
+check('the air-material separator variant cites 7.13.1.1.1', [tt.includes('7.13.1.1.1')], [true]);
+set('xyb_m', '6'); w.calcResult('nfpa654'); tt = txt(w, 'xyb_results');
+check('the isolation mode shows 16.7 percent of MEC, the exemption and 7.12.2.5', [tt.includes('16.7 %'), tt.includes('يتحقق الإعفاء'), tt.includes('7.12.2.5'), doc.getElementById('xyb_g6').style.display === ''], [true, true, true, true]);
+set('xyb_m', '0'); w.calcResult('nfpa654'); tt = txt(w, 'xyb_results');
+check('switching back to the layer mode works', [doc.getElementById('xyb_g0').style.display === '', doc.getElementById('xyb_g6').style.display === 'none', tt.includes('6.1.3.2')], [true, true, true]);
+}
+
+// ---------- part nfpa850: NFPA 850-2015 Table 5.1.4.3 outdoor transformer separation, 5.1.5 indoor transformer barriers, printed water design densities and 2 h supply (read from the page images 2026-12-04) ----------
+{
+w = boot('sa'); doc = w.document;
+const J = x => JSON.parse(w.eval('JSON.stringify(' + x + ')'));
+const set = (id, val) => { w.document.getElementById(id).value = val; };
+const r2 = x => +x.toFixed(2);
+{
+  check('Table 5.1.4.3 has three rows: <500 gal, 500-5000 gal 25 ft 7.6 m, >5000 gal 50 ft 15 m', [J('XYC_SEP.length'), J('XYC_SEP[1].slice(1)'), J('XYC_SEP[2].slice(3)'), J('XYC_SEP[0][5]')], [3, [500, 5000, 1893, 18925, 25, 7.6], [18925, null, 50, 15], null]);
+  check('eleven printed design-density entries; turbine floor 0.30 gpm/ft2 12.2 mm/min 5000 ft2 464 m2; bearings 0.25 10.2; pit 0.15 6; hydro foam-water 0.16 6.5', [J('XYC_H.length'), J('XYC_H[0].slice(2, 6)'), J('XYC_H[2].slice(2, 4)'), J('XYC_H[10].slice(2, 4)'), J('XYC_H[6].slice(2, 4)')], [11, [0.3, 12.2, 5000, 464], [0.25, 10.2], [0.15, 6], [0.16, 6.5]]);
+  const c0 = (vol, unit) => { const r = J('xycCalc({m:0, vol:' + vol + ', unit:"' + unit + '"})'); return [r.k, r.ft, r.mm]; };
+  check('gal: 499 below 500 has no printed distance; 500 and 5000 give 25 ft 7.6 m; 5001 gives 50 ft 15 m', [c0(499, 'gal'), c0(500, 'gal'), c0(5000, 'gal'), c0(5001, 'gal')], [[0, null, null], [1, 25, 7.6], [1, 25, 7.6], [2, 50, 15]]);
+  check('L: 1892 below; 1893 and 18925 give 7.6 m; 18926 gives 15 m', [c0(1892, 'L'), c0(1893, 'L'), c0(18925, 'L'), c0(18926, 'L')], [[0, null, null], [1, 25, 7.6], [1, 25, 7.6], [2, 50, 15]]);
+  check('small transformer without firewall: spill edge 5 ft 1.5 m; firewall extends 1 ft 0.31 m above and 2 ft 0.61 m beyond', [J('xycCalc({m:0, vol:300, unit:"gal"}).spillFt'), J('xycCalc({m:0, vol:300, unit:"gal"}).spillM'), J('xycCalc({m:0, vol:600, unit:"gal"}).fwUpM'), J('xycCalc({m:0, vol:600, unit:"gal"}).fwSideM'), J('xycCalc({m:0, vol:600, unit:"gal"}).adj')], [5, 1.5, 0.31, 0.61, true]);
+  const c1 = (vol, unit, kind, kv, sup) => { const r = J('xycCalc({m:1, vol:' + vol + ', unit:"' + unit + '", kind:' + kind + ', kv:' + kv + ', sup:' + sup + '})'); return [r.req, r.final, r.clause]; };
+  check('indoor oil: 100 gal no, 101 gal 3 h, 379 L no, 380 L 3 h, suppression reduces to 1 h', [c1(100, 'gal', 0, 0, false), c1(101, 'gal', 0, 0, false), c1(379, 'L', 0, 0, false), c1(380, 'L', 0, 0, false), c1(500, 'gal', 0, 0, true)], [[false, null, '5.1.5.2'], [true, 3, '5.1.5.2'], [false, null, '5.1.5.2'], [true, 3, '5.1.5.2'], [true, 1, '5.1.5.2']]);
+  check('indoor less flammable fluid: 35 kV no, 36 kV 3 h, 66 kV with suppression 1 h', [c1(0, 'gal', 1, 35, false), c1(0, 'gal', 1, 36, false), c1(0, 'gal', 1, 66, true)], [[false, null, '5.1.5.3'], [true, 3, '5.1.5.3'], [true, 1, '5.1.5.3']]);
+  const c2 = (h, area, extra) => J('xycCalc({m:2, h:' + h + ', area:' + area + ', extra:' + extra + '})');
+  let r = c2(0, 0, 0);
+  check('turbine floor with printed area 464 m2: flow 12.2 x 464 = 5660.8 L/min, plus hose 1893 = 7553.8, 2 h = 906.456 m3', [r.aM2, r.fromPrinted, r2(r.flowL), r2(r.total), r2(r.vol2h)], [464, true, 5660.8, 7553.8, 906.46]);
+  check('US check: 0.30 gpm/ft2 over 5000 ft2 area equals 1500 gpm within the metric rounding of the printed 464 m2', [Math.round(r.flowGpm / 10) * 10], [1500]);
+  r = c2(3, 0, 0);
+  check('cable spreading room: 12.2 x 232 = 2830.4 L/min', [r2(r.flowL), r.aM2], [2830.4, 232]);
+  r = c2(2, 100, 500);
+  check('bearings over 100 m2 with 500 L/min other systems: 10.2 x 100 = 1020, fixed 1520, total 3413, 2 h 409.56 m3', [r2(r.flowL), r.fixed, r.total, r2(r.vol2h), r.fromPrinted], [1020, 1520, 3413, 409.56, false]);
+  r = c2(2, 0, 0);
+  check('bearings have no printed area: area 0 and flow 0 until the user enters one', [r.aM2, r.flowL], [0, 0]);
+}
+let tt;
+w.renderCalc('nfpa850'); w.calcResult('nfpa850'); tt = txt(w, 'xyc_results');
+check('default mode shows 1000 gal in the 25 ft 7.6 m class, with only group g0 visible', [tt.includes('7.6 m'), tt.includes('25 ft'), tt.includes('5.1.4.3'), doc.getElementById('xyc_g0').style.display === 'contents', doc.getElementById('xyc_g1').style.display === 'none', doc.getElementById('xyc_g2').style.display === 'none'], [true, true, true, true, true, true]);
+set('xyc_vol', '300'); w.calcResult('nfpa850'); tt = txt(w, 'xyc_results');
+check('300 gal shows See 5.1.4.2 and the 5 ft spill rule', [tt.includes('See 5.1.4.2'), tt.includes('1.5 m')], [true, true]);
+set('xyc_m', '1'); set('xyc_vol', '500'); set('xyc_sup', '1'); w.calcResult('nfpa850'); tt = txt(w, 'xyc_results');
+check('indoor mode with suppression shows 1 h and 5.1.5.4; group g1 visible', [tt.includes('1 h'), tt.includes('5.1.5.4'), doc.getElementById('xyc_g1').style.display === 'contents'], [true, true, true]);
+set('xyc_kind', '1'); w.calcResult('nfpa850'); tt = txt(w, 'xyc_results');
+check('indoor less flammable fluid hides the oil volume input (g0) and shows the kV input (gk), 5.1.5.3 only', [doc.getElementById('xyc_g0').style.display, doc.getElementById('xyc_gk').style.display, tt.includes('5.1.5.3')], ['none', 'contents', true]);
+set('xyc_kind', '0'); w.calcResult('nfpa850');
+check('oil kind: g0 shown, gk hidden', [doc.getElementById('xyc_g0').style.display, doc.getElementById('xyc_gk').style.display], ['contents', 'none']);
+set('xyc_m', '2'); set('xyc_h', '3'); w.calcResult('nfpa850'); tt = txt(w, 'xyc_results');
+check('density mode for cable room shows 7.8.2.1, 232 m2 and 2830 L/min; g2 visible and g0 hidden', [tt.includes('7.8.2.1'), tt.includes('232'), tt.includes('2830'), doc.getElementById('xyc_g2').style.display === 'contents', doc.getElementById('xyc_g0').style.display === 'none'], [true, true, true, true, true]);
+set('xyc_m', '0'); w.calcResult('nfpa850'); tt = txt(w, 'xyc_results');
+check('switching back to the separation mode works', [tt.includes('5.1.4.3'), doc.getElementById('xyc_g2').style.display === 'none'], [true, true]);
+}
+
+// ---------- part nfpa33: NFPA 33-2016 spray application using flammable or combustible materials: 25 % LFL ventilation and Annex B dilution (7.2, B.1), electrical area classification distances (6.5.1-6.5.5.1), liquid quantities in spray area, mixing room and process areas (8.2, 8.3, Table 8.2.1.2), sprinkler design hazard and duct sprinklers (9.4.2, 9.4.6, 9.8.2) — five modes of `nfpa33`, values read from the page images (PDF pages 2748-2756 and 2783) 2026-12-11 ----------
+{
+w = boot('sa'); doc = w.document;
+const J = x => JSON.parse(w.eval('JSON.stringify(' + x + ')'));
+const set = (id, val) => { w.document.getElementById(id).value = val; };
+const R2 = x => Math.round(x * 100) / 100;
+const C = s => J('xydCalc(' + s + ')');
+{
+  check('Annex B.1 (page 2783): 3.8 L = 0.7 m3 = 23 ft3, LFL 1 %, 75 m3/L = 10,000 ft3/gal, 70 m3 = 2500 ft3; 8.3.3(5) 0.3 m3/min per m2, 4 m3/min, 14 m2', [J('XYD_VAP'), J('XYD_MIXVENT')], [{liters: 3.8, m3: 0.7, ft3: 23, lfl: 1, ruleM3L: 75, ruleFt3Gal: 10000, minEnclosureM3: 70, minEnclosureFt3: 2500}, {perM2: 0.3, perFt2: 1, minM3: 4, minFt3: 150, areaMax: 14, areaMaxFt2: 150}]);
+  check('electrical distances (pages 2748-2749): 6100 and 3050 mm, 915 mm, 610 mm, 1525 mm, 460 mm, total 3050 mm', [J('XYD_EL')], [{unencH: 6100, unencV: 3050, opening: 915, cont1: 915, cont2add: 610, cont3add: 1525, cont3h: 460, contTotal: 3050}]);
+  check('quantities (pages 2752-2753): 454, 227, 1830, 454, 80, 1135, 1362; 8.2.2: 95, 454, 6000, 3000, 20', [J('XYD_Q'), J('XYD_STO')], [{cabinet: 454, spray: 227, near: 1830, combNear: 454, perM2: 80, mixMax: 1135, combFar: 1362}, {ia: 95, other: 454, tanks: 6000, tankEach: 3000, iiib: 20}]);
+  check('Table 8.2.1.2 (page 2752): IA 115/30, IB and IC 460/120, combined 460/120 notes 1, 2, 3, II 460/120, IIIA 1265/330', [J('XYD_MAQ.map(t => [t[1], t[2], t[3]])')], [[[115, 30, '1, 2'], [460, 120, '1, 2'], [460, 120, '1, 2, 3'], [460, 120, '1, 2'], [1265, 330, '1, 2']]]);
+  check('chapter 9 (pages 2755-2756): 24.4 mm/min (0.6 gpm/ft2); duct 7.3 m, 3.7 m, 1.7 m, 114 L/min (30 gpm), 1 bar (15 psi), 28 C (50 F), 0.08 mm', [J('XYD_DENS'), J('XYD_DUCT')], [{mmMin: 24.4, gpmFt2: 0.6}, {riser: 7.3, riserFt: 24, horiz: 3.7, horizFt: 12, first: 1.7, firstFt: 6, flowLmin: 114, flowGpm: 30, barMin: 1, psiMin: 15, dT: 28, dTF: 50, bag: 0.08}]);
+  // mode 0: 2 L/min x 0.7/3.8 = 0.368421 m3/min vapor; at LFL 1 %: 0.368421/0.0025 = 147.368 m3/min; 75 x 2 = 150; at 150 m3/min the exhaust is 0.368421/150/0.01 = 24.56 % of LFL
+  const a = 'xydCalc({mode:0,G:2,lfl:1,Q:150,A:4,mixA:10,mixQ:3})';
+  check('2 L/min at LFL 1 %: vapor 0.37 m3/min, dilution air 147.37 m3/min, rule 150 m3/min, 150 m3/min gives 24.56 % of LFL and passes both, velocity 0.625 m/s, mixing room 10 m2 needs 4 m3/min and 3 m3/min fails', [R2(J(a + '.vapor')), R2(J(a + '.Qdil')), J(a + '.Qrule'), R2(J(a + '.pct')), J(a + '.okDil'), J(a + '.okRule'), J(a + '.vel'), J(a + '.mixReq'), J(a + '.mixOk'), J(a + '.mixOkArea')], [0.37, 147.37, 150, 24.56, true, true, 0.625, 4, false, true]);
+  check('149 m3/min passes 25 % LFL (above 147.37) but not the 75 m3/L rule; 147 fails; LFL 1.2 % needs 122.81 m3/min; mixing room 20 m2 needs 6 m3/min and exceeds 14 m2', [C('{mode:0,G:2,lfl:1,Q:149,A:0,mixA:0,mixQ:0}').okDil, C('{mode:0,G:2,lfl:1,Q:149,A:0,mixA:0,mixQ:0}').okRule, C('{mode:0,G:2,lfl:1,Q:147,A:0,mixA:0,mixQ:0}').okDil, R2(C('{mode:0,G:2,lfl:1.2,Q:0,A:0,mixA:0,mixQ:0}').Qdil), C('{mode:0,G:2,lfl:1,Q:1,A:0,mixA:20,mixQ:6}').mixReq, C('{mode:0,G:2,lfl:1,Q:1,A:0,mixA:20,mixQ:6}').mixOkArea, C('{mode:0,G:2,lfl:1,Q:1,A:0,mixA:20,mixQ:6}').mixOk], [true, false, false, 122.81, 6, false, true]);
+  // mode 1
+  const z = (c, d, h) => C('{mode:1,cfg:' + c + ',d:' + d + ',h:' + h + '}').zone;
+  check('containers: 915 mm Div 1, 916 to 1525 mm Div 2 (915 + 610), beyond 1525 mm up to 3050 mm only at height 460 mm or less, otherwise unclassified', [z(4, 915, 2000), z(4, 916, 2000), z(4, 1525, 2000), z(4, 1526, 460), z(4, 1526, 461), z(4, 3050, 460), z(4, 3051, 0)], ['div1', 'div2', 'div2', 'div2', 'none', 'div2', 'none']);
+  check('unenclosed spray area Div 2 to 6100 mm horizontal and 3050 mm vertical; openings of closed-top, open-top and enclosed booths 915 mm', [z(0, 6100, 3050), z(0, 6101, 0), z(0, 6100, 3051), z(1, 915, 0), z(1, 916, 0), z(2, 915, 0), z(3, 915, 0), z(3, 916, 0)], ['div2', 'none', 'none', 'div2', 'none', 'div2', 'div2', 'none']);
+  check('clause numbers per configuration', [J('XYD_CFG.map(c => c[1])')], [['6.5.1', '6.5.2', '6.5.3', '6.5.4', '6.5.5.1']]);
+  // 8.2.2(2)(c)(d) review fix: nonmetallic IBC volume adds to the 6000 L of (c); every IIIB tank at most 3000 L
+  const t2 = (tk, tkN, tke, nb, nbe) => C('{mode:3,cls:0,n1:false,n2:false,act:0,cab:0,q24:0,total:' + (tk + tkN) + ',ia:0,oth:0,tk:' + tk + ',tkN:' + tkN + ',tkEach:' + tke + ',nb:' + nb + ',nbEach:' + nbe + '}');
+  check('8.2.2(2)(c): metal 3000 + nonmetallic 3000 = 6000 L passes, 3001 + 3000 fails; (d) 20 IIIB tanks of 3000 L pass, one IIIB tank of 3001 L fails', [t2(3000, 3000, 3000, 0, 0).i2, t2(3001, 3000, 3000, 0, 0).i2, t2(0, 0, 0, 20, 3000).i2, t2(0, 0, 0, 20, 3001).i2, t2(0, 0, 0, 1, 3001).i2], [true, false, true, false, false]);
+  // 6.5.4(2): enclosed booth, automated with interlocked doors, point outside the access door -> unclassified even within 915 mm; other configurations unaffected
+  const za = (c, d) => C('{mode:1,cfg:' + c + ',d:' + d + ',h:0,auto:true}').zone;
+  check('6.5.4(2): auto flag at 500 mm from an enclosed booth gives none; same flag has no effect on closed-top booth (div2) or container (div1)', [za(3, 500), za(1, 500), za(4, 500), z(3, 500, 0)], ['none', 'div2', 'div1', 'div2']);
+  // mode 2
+  const q = (dist, a2, sp, mx) => C('{mode:2,dist:' + dist + ',mixA:' + a2 + ',spray:' + sp + ',mix:' + mx + '}');
+  check('mixing room within 1830 mm: 227 + 227 = 454 L passes, 228 in the mixing room fails the 454 L total, 228 L in the spray area fails 227 L', [q(1830, 10, 227, 227).near, q(1830, 10, 227, 227).combOk, q(1830, 10, 227, 228).combOk, q(1830, 10, 228, 100).sprayOk, q(1830, 10, 227, 227).combLimit], [true, true, false, false, 454]);
+  check('mixing room beyond 1830 mm: 10 m2 -> 800 L (80 L/m2), combined 1027 L; 20 m2 -> capped at 1135 L, combined 1362 L; area over 14 m2 flagged', [q(1831, 10, 0, 0).near, q(1831, 10, 0, 0).mixMax, q(1831, 10, 0, 0).combLimit, q(1831, 20, 0, 0).mixMax, q(1831, 20, 0, 0).combLimit, q(1831, 20, 0, 0).areaOk, q(1831, 10, 227, 800).mixOk, q(1831, 10, 227, 801).mixOk, q(1831, 10, 227, 801).combOk], [false, 800, 1027, 1135, 1362, false, true, false, false]);
+  // mode 3
+  const s = (cls, n1, n2, act) => C('{mode:3,cls:' + cls + ',n1:' + n1 + ',n2:' + n2 + ',act:' + act + ',cab:454,q24:0,total:0,ia:0,oth:0,tk:0,tkEach:0,nb:0}');
+  check('Class IB and IC 460 L: both notes -> 1380 L (additive) to 1840 L (compounded); 1380 ok, 1400 between, 1841 fails; one note -> 920 L; none -> 460 L; IA 115 L; IIIA 1265 L', [s(1, true, true, 1380).lo, s(1, true, true, 1380).hi, s(1, true, true, 1380).maq, s(1, true, true, 1400).maq, s(1, true, true, 1841).maq, s(1, true, false, 920).lo, s(1, true, false, 921).maq, s(1, false, false, 460).lo, s(0, false, false, 0).lo, s(4, false, false, 0).base], [1380, 1840, 'ok', 'maybe', 'fail', 920, 'fail', 460, 115, 1265]);
+  const t = (cab, q24, ia, oth, tk, tke, nb) => C('{mode:3,cls:0,n1:false,n2:false,act:0,cab:' + cab + ',q24:' + q24 + ',total:' + (ia + oth + tk) + ',ia:' + ia + ',oth:' + oth + ',tk:' + tk + ',tkEach:' + tke + ',nb:' + nb + '}');
+  check('cabinet 454 L passes and 455 L fails; 8.2.2 aggregate 95 + 454 + 6000 = 6549 L: all items at their limits pass, 96 L of IA fails (2) and passes only if the 24-hour supply covers the total; 21 IIIB tanks fail', [t(454, 0, 0, 0, 0, 0, 0).cabinetOk, t(455, 0, 0, 0, 0, 0, 0).cabinetOk, t(0, 0, 0, 0, 0, 0, 0).agg, t(0, 0, 95, 454, 6000, 3000, 20).i2, t(0, 0, 96, 0, 0, 0, 0).i2, t(0, 0, 96, 0, 0, 0, 0).ok822, t(0, 200, 96, 0, 0, 0, 0).ok822, t(0, 0, 0, 0, 0, 0, 21).i2, t(0, 0, 0, 0, 0, 3001, 0).i2, t(0, 7000, 0, 0, 0, 0, 0).lim822], [true, false, 6549, true, false, false, true, false, false, 7000]);
+  // mode 4
+  const d = (typ, zone, L, H, nR, nO, nM, T) => C('{mode:4,typ:' + typ + ',zone:' + zone + ',L:' + L + ',H:' + H + ',nR:' + nR + ',nO:' + nO + ',nM:' + nM + ',T:' + T + '}');
+  check('hazard classes 9.4.2: styrene resin and powder Ordinary Hazard (Group 2), other Extra Hazard (Group 2)', [d(0, 0, 0, 0, 0, 0, 0, 0).haz, d(1, 0, 0, 0, 0, 0, 0, 0).haz, d(2, 0, 0, 0, 0, 0, 0, 0).haz], ['Ordinary Hazard (Group 2) — 9.4.2(1)', 'Ordinary Hazard (Group 2) — 9.4.2(2)', 'Extra Hazard (Group 2) — 9.4.2(3)']);
+  check('horizontal duct: 0 m none, 1.7 m 1 head, 10 m: 1 + ceil(8.3/3.7) = 4 heads, 5.5 m: 3 heads', [d(2, 0, 0, 0, 0, 0, 0, 0).nH, d(2, 0, 1.7, 0, 0, 0, 0, 0).nH, d(2, 0, 10, 0, 0, 0, 0, 0).nH, d(2, 0, 5.5, 0, 0, 0, 0, 0).nH], [0, 1, 4, 3]);
+  check('risers: rise 5 and 7.3 m 1 head, 10 m 2 heads, 14.6 m 2 heads, 20 m 3 heads; two risers of 10 m 4 heads', [d(2, 0, 0, 5, 1, 0, 0, 0).nR, d(2, 0, 0, 7.3, 1, 0, 0, 0).nR, d(2, 0, 0, 10, 1, 0, 0, 0).nR, d(2, 0, 0, 14.6, 1, 0, 0, 0).nR, d(2, 0, 0, 20, 1, 0, 0, 0).nR, d(2, 0, 0, 10, 2, 0, 0, 0).nR], [1, 1, 2, 2, 3, 4]);
+  check('10 m duct, one 10 m riser, 2 offsets, 1 manifold junction: 4 + 2 + 2 + 1 = 9 heads, 9 x 114 = 1026 L/min (270 gpm); duct at 200 C needs 228 C or more; deluge 100 m2 x 24.4 = 2440 L/min (645.83 gpm)', [d(2, 0, 10, 10, 1, 2, 1, 200).heads, d(2, 0, 10, 10, 1, 2, 1, 200).ductFlow, d(2, 0, 10, 10, 1, 2, 1, 200).ductGpm, d(2, 0, 10, 10, 1, 2, 1, 200).minTemp, d(2, 0, 10, 10, 1, 2, 1, 0).minTemp, d(2, 100, 0, 0, 0, 0, 0, 0).flow, R2(d(2, 100, 0, 0, 0, 0, 0, 0).gpm)], [9, 1026, 270, 228, null, 2440, 645.83]);
+}
+let tt;
+w.renderCalc('nfpa33'); set('xyd_m', '0'); w.calcResult('nfpa33'); tt = txt(w, 'xyd_results');
+check('ventilation mode (default 2 L/min, LFL 1 %, 150 m3/min) shows 147.4 and 24.56 and the 75 rule, only group 0 is visible', [tt.includes('147.4'), tt.includes('24.56'), tt.includes('75'), doc.getElementById('xyd_g0').style.display === '', doc.getElementById('xyd_g1').style.display === 'none', doc.getElementById('xyd_g4').style.display === 'none'], [true, true, true, true, true, true]);
+set('xyd_m', '1'); w.calcResult('nfpa33'); tt = txt(w, 'xyd_results');
+check('electrical mode (enclosed booth, 500 mm) shows Div 2 and 6.5.4, group 1 visible, group 0 hidden', [tt.includes('Div 2'), tt.includes('6.5.4'), doc.getElementById('xyd_g1').style.display === '', doc.getElementById('xyd_g0').style.display === 'none'], [true, true, true, true]);
+set('xyd_cfg', '4'); set('xyd_d', '700'); w.calcResult('nfpa33'); tt = txt(w, 'xyd_results');
+check('container configuration at 700 mm shows Div 1 and the 3050 mm total', [tt.includes('Div 1'), tt.includes('3050'), tt.includes('6.5.5.1')], [true, true, true]);
+set('xyd_d', '1000'); w.calcResult('nfpa33'); tt = txt(w, 'xyd_results');
+check('container Div 2 label (Class I only, 6.5.5.1(2)) is Class I Zone 2 with no Zone 22', [tt.includes('Zone 22'), tt.includes('Class I Division 2 أو Class I Zone 2')], [false, true]);
+set('xyd_m', '2'); w.calcResult('nfpa33'); tt = txt(w, 'xyd_results');
+check('quantity mode (1500 mm, 200 + 200 L) shows 454 and 8.3.5 and is within limits', [tt.includes('454'), tt.includes('8.3.5'), tt.includes('✘')], [true, true, false]);
+set('xyd_dist', '2000'); set('xyd_mxa', '20'); w.calcResult('nfpa33'); tt = txt(w, 'xyd_results');
+check('beyond 1830 mm with 20 m2 shows 1135 L and the area over 14 m2 flagged', [tt.includes('1135'), tt.includes('8.3.6'), tt.includes('✘')], [true, true, true]);
+set('xyd_m', '3'); w.calcResult('nfpa33'); tt = txt(w, 'xyd_results');
+check('storage mode shows the cabinet limit 454 and Table 8.2.1.2', [tt.includes('454'), tt.includes('8.2.1.2'), tt.includes('8.2.2')], [true, true, true]);
+set('xyd_m', '4'); w.calcResult('nfpa33'); tt = txt(w, 'xyd_results');
+check('sprinkler mode shows Extra Hazard and the 114 L/min duct flow', [tt.includes('Extra Hazard'), tt.includes('114'), tt.includes('9.4.6'), doc.getElementById('xyd_g4').style.display === '', doc.getElementById('xyd_g3').style.display === 'none'], [true, true, true, true, true]);
+set('xyd_m', '0'); w.calcResult('nfpa33'); tt = txt(w, 'xyd_results');
+check('switching back to ventilation works', [tt.includes('147.4'), doc.getElementById('xyd_g0').style.display === ''], [true, true]);
+}
+
+// ---------- part fm326: FM Global Data Sheet 3-26 (April 2019) nonstorage occupancies, Tables 1 to 3 and 2.3.1.10-2.3.5.7 (new calculator `fm326`, read from the page images 2026-12-04) ----------
+{
+w = boot('sa'); doc = w.document;
+const J = x => JSON.parse(w.eval('JSON.stringify(' + x + ')'));
+const set = (id, val) => { w.document.getElementById(id).value = val; };
+const R = (x, d) => Math.round(x * Math.pow(10, d || 3)) / Math.pow(10, d || 3);
+const C = o => J('xyeCalc(' + JSON.stringify(o) + ')');
+{
+  check('Table 2 HC-1 wet up to 30 ft is 0.1 gpm/ft2 over 1500 ft2 (4 mm/min over 140 m2), dry is the same', [J('XYE_T2[0][0].wet'), J('XYE_T2[0][0].dry')], [[0.1, 1500, 4, 140], [0.1, 1500, 4, 140]]);
+  check('Table 2 HC-3 over 60 ft is 0.6/1200 (24/110) wet and no dry guidance in any category', [J('XYE_T2[3][2].wet'), J('XYE_T2[3].filter(c => c.dry === null).length')], [[0.6, 1200, 24, 110], 3]);
+  check('Table 2 HC-3 30-45 ft prints 0.3/3600 wet and 0.3/4600 dry; 45-60 ft prints 0.5/3000 and 0.5/4000', [J('XYE_T2[1][2]'), J('XYE_T2[2][2]')], [{wet: [0.3, 3600, 12, 340], dry: [0.3, 4600, 12, 430]}, {wet: [0.5, 3000, 20, 280], dry: [0.5, 4000, 20, 370]}]);
+  check('hose allowance is 250 gpm (950 L/min) for HC-1 and HC-2 and 500 gpm (1900 L/min) for HC-3, duration 60 min', [J('XYE_HOSE'), J('XYE_DUR')], [[[250, 950], [250, 950], [500, 1900]], 60]);
+  check('Note 2 gives K11.2EC 0.30 over 1500 ft2 (140 m2) min 6 sprinklers and K14.0EC 0.30 over 1000 ft2 (90 m2) min 4', J('XYE_EC'), [['K11.2EC', 0.3, 1500, 12, 140, 6], ['K14.0EC', 0.3, 1000, 12, 90, 4]]);
+  let r = C({mode: 0, hc: 1, band: 0, sys: 0});
+  check('HC-2 wet up to 30 ft: 0.2 x 2500 = 500 gpm = 1892.706 L/min; with hose 750 gpm and 2842.706 L/min; 45000 gal and 170.562 m3', [R(r.qg), R(r.ql), R(r.totG), R(r.totL), R(r.volG), R(r.volM3)], [500, 1892.706, 750, 2842.706, 45000, 170.562]);
+  r = C({mode: 0, hc: 2, band: 2, sys: 1});
+  check('HC-3 dry 45-60 ft: 0.5 x 4000 = 2000 gpm plus 500 gpm hose = 2500 gpm', [r.qg, r.totG, r.hose], [2000, 2500, [500, 1900]]);
+  r = C({mode: 0, hc: 0, band: 3, sys: 1});
+  check('HC-1 dry over 60 ft has no design guidance', [r.unavailable], [true]);
+  r = C({mode: 0, hc: 2, band: 0, sys: 0, ec: 2});
+  check('HC-3 with K14.0EC upright reduction: 0.30 x 1000 = 300 gpm and min 4 sprinklers', [R(r.qg), r.ec[5]], [300, 4]);
+  r = C({mode: 0, hc: 2, band: 0, sys: 1, ec: 2});
+  check('Note 2 does not apply to dry-pipe (2.3.1.6.1 needs 280F): HC-3 dry up to 30 ft stays 0.3 x 3500 = 1050 gpm', [r.ecIgnored, r.ecWhy, r.ec, R(r.qg), r.aI], [true, 'dry', null, 1050, 3500]);
+  r = C({mode: 0, hc: 1, band: 0, sys: 0, ec: 1});
+  check('Note 2 wet HC-2 K11.2EC: 0.30 x 1500 = 450 gpm', [r.ecIgnored, R(r.qg), r.ec[5]], [false, 450, 6]);
+  r = C({mode: 0, hc: 0, band: 0, sys: 0, ec: 1});
+  check('Note 2 does not apply to HC-1', [r.ecIgnored, r.ec, R(r.qg)], [true, null, 150]);
+  r = C({mode: 0, hc: 0, band: 0, sys: 0, dwell: 1, room: 20, spA: 9});
+  check('Note 1: largest room 20 m2 against 4 sprinklers x 9 m2 = 36 m2 governs: 36 / 0.09290304 x 0.1 = 38.750 gpm', [R(r.dwell.use), R(r.dwell.min4), R(r.qg)], [36, 36, 38.75]);
+  r = C({mode: 0, hc: 0, band: 0, sys: 0, dwell: 1, room: 60, spA: 9});
+  check('Note 1: room 60 m2 governs over 36 m2', [R(r.dwell.use), R(r.qg, 2)], [60, R(0.1 * 60 / 0.09290304, 2)]);
+  r = C({mode: 0, hc: 0, band: 0, sys: 1, dwell: 1, room: 60, spA: 9});
+  check('Note 1 applies to the wet cell only', [r.dwell, R(r.qg)], [null, 150]);
+  r = C({mode: 0, hc: 2, band: 3, sys: 0, big: 1});
+  check('2.3.1.14: 12 sprinklers K25.2 at 50 psi: 12 x 25.2 x sqrt(50) = 2138.29 gpm', [R(r.qg, 1), r.big.n], [2138.3, 12]);
+  r = C({mode: 0, hc: 2, band: 2, sys: 0, big: 1});
+  check('2.3.1.14 does not change ceilings below 60 ft (Table 2 applies): 0.5 x 3000 = 1500 gpm', [r.big, R(r.qg)], [null, 1500]);
+  check('Table 3 pendent quick-response CEP 30 ft: K25.2EC is 6 @ 52 psi (3.5 bar), K11.2 is 25 @ 7 (0.5)', [C({mode: 1, sec: 0, com: 0, h: 0, k: 'K25.2EC'}).e, C({mode: 1, sec: 0, com: 0, h: 0, k: 'K11.2'}).e], [[6, 52, 3.5], [25, 7, 0.5]]);
+  check('Table 3 pendent quick-response UUP 60 ft: K22.4 is 10 @ 50 (3.4) and K25.2 is 10 @ 40 (2.8); K11.2 blank', [C({mode: 1, sec: 0, com: 1, h: 2, k: 'K22.4'}).e, C({mode: 1, sec: 0, com: 1, h: 2, k: 'K25.2'}).e, C({mode: 1, sec: 0, com: 1, h: 2, k: 'K11.2'}).e], [[10, 50, 3.4], [10, 40, 2.8], null]);
+  check('Table 3 pendent standard-response: CEP 30 K19.6 is 25 @ 16 (1); CEP 45 ft is blank; UUP 30 K25.2 is 25 @ 15 (1)', [C({mode: 1, sec: 1, com: 0, h: 0, k: 'K19.6'}).e, C({mode: 1, sec: 1, com: 0, h: 1, k: 'K11.2'}).e, C({mode: 1, sec: 1, com: 1, h: 0, k: 'K25.2'}).e], [[25, 16, 1], null, [25, 15, 1]]);
+  check('Table 3 upright quick-response: K14.0EC CEP 30 is 6 @ 73 (5) and blank at 45 ft; K16.8 UUP 45 is 10 @ 43 (3)', [C({mode: 1, sec: 2, com: 0, h: 0, k: 'K14.0EC'}).e, C({mode: 1, sec: 2, com: 0, h: 1, k: 'K14.0EC'}).e, C({mode: 1, sec: 2, com: 1, h: 1, k: 'K16.8'}).e], [[6, 73, 5], null, [10, 43, 3]]);
+  check('Table 3 upright standard-response UUP 30 ft: K16.8 is 25 @ 22 (1.5); K19.6 has no column there', [C({mode: 1, sec: 3, com: 1, h: 0, k: 'K16.8'}).e, C({mode: 1, sec: 3, com: 1, h: 0, k: 'K19.6'}).noCol], [[25, 22, 1.5], true]);
+  check('Table 3 has 4 sections and every row has one entry per column', [J('XYE_T3.length'), J('XYE_T3.every(s => s.rows.length === 6 && s.rows.every(r => r.length === s.cols.length))')], [4, true]);
+  check('incidental limits: Class 1-3 up to 3 m and 20 m2 (10 ft and 200 ft2); plastics 1.8 m and 6 m2 (6 ft and 64 ft2); aisle 2.4 m (8 ft)', [J('XYE_INC')], [{c13: [3, 10, 20, 200], pl: [1.8, 6, 6, 64], aisle: [2.4, 8]}]);
+  check('storage classes: 3 m and 20 m2 incidental; 21 m2 low-piled; 3.1 m storage (Data Sheet 8-9)', [C({mode: 2, kind: 0, hc: 1, hM: 3, aM: 20}).cls, C({mode: 2, kind: 0, hc: 1, hM: 3, aM: 21}).cls, C({mode: 2, kind: 0, hc: 1, hM: 3.1, aM: 5}).cls], ['inc', 'low', 'storage']);
+  check('plastics: 1.8 m and 6 m2 incidental in HC-2; 6.1 m2 low-piled; 1.9 m storage; HC-1 not covered', [C({mode: 2, kind: 1, hc: 1, hM: 1.8, aM: 6}).cls, C({mode: 2, kind: 1, hc: 2, hM: 1.8, aM: 6.1}).cls, C({mode: 2, kind: 1, hc: 1, hM: 1.9, aM: 1}).cls, C({mode: 2, kind: 1, hc: 0, hM: 1, aM: 1}).notCovered], ['inc', 'low', 'storage', true]);
+  r = C({mode: 3, mm: 0, an: 9, q: 60});
+  check('water mist unrestricted: 140 / 9 rounds up to 16 nozzles (more than 9); 16 x 60 = 960 L/min + 950 = 1910 L/min; 60 min = 114.6 m3', [r.n, R(r.ql), R(r.totL), R(r.volM3, 1)], [16, 960, 1910, 114.6]);
+  r = C({mode: 3, mm: 0, an: 20, q: 60});
+  check('water mist unrestricted: coverage 20 m2 gives 7 nozzles in 140 m2 so the 9-nozzle minimum governs', [r.inDem, r.n], [7, 9]);
+  check('water mist corridor: area 40 m2 and 9 m2 per nozzle = 5 (not above 5); 20 m2 gives 3; 200 m2 gives 5', [C({mode: 3, mm: 2, an: 9, ca: 40}).n, C({mode: 3, mm: 2, an: 9, ca: 20}).n, C({mode: 3, mm: 2, an: 9, ca: 200}).n], [5, 3, 5]);
+  check('water mist hose 250 gpm (950 L/min), 60 min; nozzle limit 9, corridor limit 5', [J('XYE_MIST')], [{area: 1500, areaM2: 140, n: 9, nCorr: 5, hose: [250, 950], dur: 60}]);
+  check('2.3.1.14 constant and the three hazard categories', [J('XYE_BIG'), J('XYE_HC.map(x => x[0])')], [{n: 12, k: 25.2, psi: 50}, ['HC-1', 'HC-2', 'HC-3']]);
+}
+let tt;
+w.renderCalc('fm326'); w.calcResult('fm326'); tt = txt(w, 'xye_results');
+check('the default mode shows HC-2 wet up to 30 ft: 0.2 gpm/ft2 (8 mm/min), 2500 ft2 (230 m2), 500 gpm', [tt.includes('0.2 gpm/ft'), tt.includes('230'), tt.includes('500 gpm'), tt.includes('750 gpm'), doc.getElementById('xye_g0').style.display === '', doc.getElementById('xye_g1').style.display === 'none'], [true, true, true, true, true, true]);
+set('xye_hc', '2'); set('xye_bd', '2'); set('xye_sy', '1'); w.calcResult('fm326'); tt = txt(w, 'xye_results');
+check('HC-3 dry 45-60 ft shows 0.5 gpm/ft2 and 2000 gpm', [tt.includes('0.5 gpm/ft'), tt.includes('2000 gpm'), tt.includes('2500 gpm')], [true, true, true]);
+set('xye_hc', '0'); set('xye_bd', '3'); w.calcResult('fm326'); tt = txt(w, 'xye_results');
+check('HC-1 dry over 60 ft reports that design guidance is unavailable', [tt.includes('Design guidance currently unavailable')], [true]);
+set('xye_m', '1'); set('xye_k', '7'); w.calcResult('fm326'); tt = txt(w, 'xye_results');
+check('the Table 3 mode shows the first entry for K25.2EC (6 @ 52 psi) and only its group', [tt.includes('52 psi'), tt.includes('3.5 bar'), doc.getElementById('xye_g1').style.display === '', doc.getElementById('xye_g0').style.display === 'none'], [true, true, true, true]);
+set('xye_m', '2'); w.calcResult('fm326'); tt = txt(w, 'xye_results');
+check('the storage mode classifies the default 2 m and 10 m2 Class 1-3 storage as incidental', [tt.includes('تخزين عرضي'), doc.getElementById('xye_g2').style.display === ''], [true, true]);
+set('xye_m', '3'); w.calcResult('fm326'); tt = txt(w, 'xye_results');
+check('the water mist mode shows 16 nozzles by default and 950 L/min hose', [tt.includes('16'), tt.includes('950 L/min'), doc.getElementById('xye_g3').style.display === ''], [true, true, true]);
+}
+
+// ---------- part api2030: API RP 2030 (3rd ed., 2005) Table 1 water spray application rates, pump envelope 7.3.1, system size 8.3, nozzles 8.4/8.5/7.3.12, test pressures 9.2 (read from the page images 2026-12-11) ----------
+{
+w = boot('sa'); doc = w.document;
+const J = x => JSON.parse(w.eval('JSON.stringify(' + x + ')'));
+const set = (id, val) => { w.document.getElementById(id).value = val; };
+const R1 = x => Math.round(x * 10) / 10;
+{
+  check('Table 1 has 24 numeric rows; Pumps 0.50 gpm/ft2 and 20.4 L/min/m2 (7.3.1), Well Heads 0.50 and 20.4 (7.3.12)', [J('XYF_T.length'), J('XYF_T[19].slice(0, 7)'), J('XYF_T[23].slice(0, 7)')], [24, ['المضخات', 'Pumps', '7.3.1', 0.5, 0.5, 20.4, 20.4], ['رؤوس الآبار', 'Well Heads', '7.3.12', 0.5, 0.5, 20.4, 20.4]]);
+  check('printed ranges: exposure 0.10-0.25 (4.1-10.2), control of burning 0.20-0.50 (8.2-20.4), combustible solid 0.15-0.30 (6.1-12.2), combustible liquid 0.35-0.50 (14.6-20.4), cooling towers 0.15-0.50 (6.1-20.4)', [0, 1, 2, 3, 8].map(i => J('XYF_T[' + i + '].slice(3, 7)')), [[0.10, 0.25, 4.1, 10.2], [0.20, 0.50, 8.2, 20.4], [0.15, 0.30, 6.1, 12.2], [0.35, 0.50, 14.6, 20.4], [0.15, 0.50, 6.1, 20.4]]);
+  check('single values 0.25 (10.2) for air-fin, compressors, fired heater, LPG racks, motors, pipe racks, transformers, turbines; 0.30 (12.2) in buildings; process buildings 0.30 and 0.15', [4, 6, 9, 10, 11, 12, 20, 21, 7, 22, 16, 17].map(i => J('XYF_T[' + i + '].slice(3, 7)').join('/')), ['0.25/0.25/10.2/10.2', '0.25/0.25/10.2/10.2', '0.25/0.25/10.2/10.2', '0.25/0.25/10.2/10.2', '0.25/0.25/10.2/10.2', '0.25/0.25/10.2/10.2', '0.25/0.25/10.2/10.2', '0.25/0.25/10.2/10.2', '0.3/0.3/12.2/12.2', '0.3/0.3/12.2/12.2', '0.3/0.3/12.2/12.2', '0.15/0.15/6.1/6.1']);
+  check('pressurized tanks: radiant 0-0.10 (0-4.1), non-pressure impingement 0.25 basic min with note 3 down to 0.15, pressure impingement 0.50 minimum; atmospheric tanks 0.10 (4.1)', [J('XYF_T[13].slice(3, 7)'), J('XYF_T[14].slice(3, 7)'), J('XYF_T[14][8]'), J('XYF_T[15].slice(3, 7)'), J('XYF_T[15][8]'), J('XYF_T[5].slice(3, 7)'), J('XYF_T[18][8]')], [[0, 0.10, 0, 4.1], [0.15, 0.25, 6.1, 10.2], 'n3', [0.5, 0.5, 20.4, 20.4], 'imp', [0.10, 0.10, 4.1, 4.1], 'n3']);
+  check('limits as printed: 11350, 8316, 756 L/min; 6 mm; 210 kPa; 190-230 L/min per well head nozzle; 0.6 m; 1380, 1035, 345, 28 kPa', J('[XYF_LIM.single, XYF_LIM.initial, XYF_LIM.future, XYF_LIM.orifice, XYF_LIM.outP, XYF_LIM.whLo, XYF_LIM.whHi, XYF_LIM.ext, XYF_LIM.hydro, XYF_LIM.hydroMax, XYF_LIM.hydroAdd, XYF_LIM.pneuAdd]'), [11350, 8316, 756, 6, 210, 190, 230, 0.6, 1380, 1035, 345, 28]);
+  // mode 0: pumps 0.50 gpm/ft2 x 10 m2 = 0.5 x 40.74583 x 10 = 203.73 L/min = 53.8 gpm
+  let r = J('xyfCalc({mode: 0, row: 19, end: 1, area: 10})');
+  check('pump 10 m2 at 0.50 gpm/ft2: 203.7 L/min and 53.8 gpm, printed 20.4', [R1(r.lpm), R1(r.gpm), r.printedSI, R1(r.rateSI)], [203.7, 53.8, 20.4, 20.4]);
+  r = J('xyfCalc({mode: 0, row: 0, end: 0, area: 100})');
+  check('general exposure lower end 0.10 on 100 m2: 407.5 L/min, printed 4.1', [R1(r.lpm), r.printedSI, r.range], [407.5, 4.1, true]);
+  r = J('xyfCalc({mode: 0, row: 14, end: 0, area: 50})');
+  check('non-pressure impingement lower end 0.15 on 50 m2: 305.6 L/min, note 3 flagged; upper end not flagged', [R1(r.lpm), r.note3, J('xyfCalc({mode: 0, row: 14, end: 1, area: 50})').note3], [305.6, true, false]);
+  r = J('xyfCalc({mode: 0, row: 15, end: 0, area: 20})');
+  check('pressure impingement 0.50 on 20 m2: 407.5 L/min plus a 1000 to 2000 L/min stream', [R1(r.lpm), r.imp, r.hoseLo, r.hoseHi], [407.5, true, 1000, 2000]);
+  // atmospheric tank 7.3.13: 0.10 either end, 100 m2 -> 0.10 x 40.74583 x 100 = 407.5 L/min
+  r = J('xyfCalc({mode: 0, row: 5, end: 0, area: 100})');
+  check('atmospheric tank lower end still 0.10 (7.3.13): 407.5 L/min, atm flag, no radiant warning', [R1(r.lpm), r.rate, r.atm, r.rad], [407.5, 0.10, true, false]);
+  // radiant exposure lower end 0: flow 0 with warning; upper end 0.10 x 50 m2 = 203.7
+  r = J('xyfCalc({mode: 0, row: 13, end: 0, area: 50})');
+  check('radiant exposure lower end 0: zero flow with warning; upper end 203.7 L/min without warning', [r.lpm, r.rad, R1(J('xyfCalc({mode: 0, row: 13, end: 1, area: 50})').lpm), J('xyfCalc({mode: 0, row: 13, end: 1, area: 50})').rad], [0, true, 203.7, false]);
+  // supplemental 0.15 only below open grating
+  r = J('xyfCalc({mode: 0, row: 17, end: 1, area: 100})');
+  check('process building supplemental 0.15 on 100 m2: 611.2 L/min with grating flag; primary has none', [R1(r.lpm), r.grat, J('xyfCalc({mode: 0, row: 16, end: 1, area: 100})').grat], [611.2, true, false]);
+  // mode 1: pump 2 m x 1 m, extension 0.6 m: (3.2)(2.2) = 7.04 m2 ; 0.5 x 40.74583 x 7.04 = 143.4
+  r = J('xyfCalc({mode: 1, L: 2, W: 1, ext: true})');
+  const r0 = J('xyfCalc({mode: 1, L: 2, W: 1, ext: false})');
+  check('pump envelope 2 x 1 m with 0.6 m extension: 7.04 m2 and 143.4 L/min; without: 2 m2 and 40.7 L/min', [Math.round(r.a * 100) / 100, R1(r.lpm), R1(r0.lpm), r0.a], [7.04, 143.4, 40.7, 2]);
+  // mode 2
+  r = J('xyfCalc({mode: 2, q: 6000, n: 2})');
+  check('system 6000 L/min with 2 future systems: reserve 1512, total 7512, all ok, up to 7 additional systems', [r.fut, r.tot, r.okSingle, r.okInit, r.okTot, r.nMax], [1512, 7512, true, true, true, 7]);
+  r = J('xyfCalc({mode: 2, q: 9000, n: 3})');
+  check('system 9000 L/min: over the initial 8316 but under 11350; with 3 additional total 11268 still under; 4 additional 12024 over', [r.okInit, r.okSingle, r.tot, r.okTot, J('xyfCalc({mode: 2, q: 9000, n: 4})').okTot, r.nMax], [false, true, 11268, true, false, 3]);
+  // mode 3
+  r = J('xyfCalc({mode: 3, d: 5, p: 200, out: true, qn: 200})');
+  check('orifice 5 mm and 200 kPa outdoors fail; 200 L/min per well head nozzle passes and 4 nozzles give 800', [r.okD, r.okP, r.okQ, r.whTot], [false, false, true, 800]);
+  r = J('xyfCalc({mode: 3, d: 6, p: 100, out: false, qn: 240})');
+  check('orifice 6 mm passes; indoor pressure not checked; 240 L/min per nozzle is above 230', [r.okD, r.okP, r.okQ], [true, true, false]);
+  // mode 4
+  r = J('xyfCalc({mode: 4, pm: 1000, pd: 1000})');
+  check('operating 1000 kPa: test 1380 kPa; pneumatic 1028 kPa', [r.high, r.test, r.pneu], [false, 1380, 1028]);
+  check('operating 1200 kPa: test 1545 kPa; exactly 1035 is not above the limit', [J('xyfCalc({mode: 4, pm: 1200}).test'), J('xyfCalc({mode: 4, pm: 1035}).test')], [1545, 1380]);
+}
+let tt;
+w.renderCalc('api2030'); w.calcResult('api2030'); tt = txt(w, 'xyf_results');
+check('default mode shows pumps with 0.50 gpm/ft2, 20.4 and the flow 407 L/min for 20 m2', [tt.includes('Pumps'), tt.includes('0.50 gpm/ft²'), tt.includes('20.4'), tt.includes('407 L/min'), doc.getElementById('xyf_g0').style.display === '', doc.getElementById('xyf_g1').style.display === 'none'], [true, true, true, true, true, true]);
+set('xyf_row', '15'); w.calcResult('api2030'); tt = txt(w, 'xyf_results');
+check('pressure impingement row adds the 1000 to 2000 L/min stream', [tt.includes('1000 إلى 2000')], [true]);
+set('xyf_row', '17'); w.calcResult('api2030'); tt = txt(w, 'xyf_results');
+check('supplemental row shows the open-grating condition (7.3.14)', [tt.includes('open grating'), tt.includes('0.30 gpm/ft²')], [true, true]);
+set('xyf_row', '13'); set('xyf_end', '0'); w.calcResult('api2030'); tt = txt(w, 'xyf_results');
+check('radiant exposure lower end shows the 7.3.5 warning', [tt.includes('7.3.5'), tt.includes('0 L/min')], [true, true]);
+set('xyf_end', '1'); set('xyf_row', '15');
+set('xyf_m', '1'); w.calcResult('api2030'); tt = txt(w, 'xyf_results');
+check('pump envelope mode shows 7.04 area and 143 L/min and its group only', [tt.includes('7.04 m²'), tt.includes('143 L/min'), doc.getElementById('xyf_g1').style.display === '', doc.getElementById('xyf_g0').style.display === 'none'], [true, true, true, true]);
+set('xyf_m', '2'); w.calcResult('api2030'); tt = txt(w, 'xyf_results');
+check('system size mode shows the 1512 reserve and 7512 total', [tt.includes('1512 L/min'), tt.includes('7512 L/min'), doc.getElementById('xyf_g2').style.display === ''], [true, true, true]);
+set('xyf_m', '3'); w.calcResult('api2030'); tt = txt(w, 'xyf_results');
+check('nozzle mode shows 800 L/min for four well head nozzles', [tt.includes('800 L/min'), doc.getElementById('xyf_g3').style.display === ''], [true, true]);
+set('xyf_m', '4'); w.calcResult('api2030'); tt = txt(w, 'xyf_results');
+check('test mode shows 1380 kPa and 1028 kPa', [tt.includes('1380 kPa'), tt.includes('1028 kPa'), doc.getElementById('xyf_g4').style.display === ''], [true, true, true]);
+}
+
 console.log(fail ? `\n${fail} FAIL` : '\nall ok');
 if (errors.length) { console.log('jsdom errors:', errors.slice(0, 5)); fail++; }
 process.exit(fail ? 1 : 0);
