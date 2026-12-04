@@ -3979,6 +3979,141 @@ check('manufactured-components mode: L/240 = 12.50 mm, 40 % = 24.00 kN', [tt.inc
 set('xru_m', '2'); w.calcResult('sbc302'); tt = txt(w, 'xru_results');
 check('wind mode: 13.00 and 11.00 kN, 1.65 m', [tt.includes('13.00'), tt.includes('11.00'), tt.includes('1.65'), doc.getElementById('xru_g2').style.display === ''], [true, true, true, true]);
 }
+// ---------- part iecc21b: IECC 2021 air leakage C402.5 / R402.4, fan efficacy R403.6.2, exterior lighting C405.5, transformers C405.7 (new calculator `iecc21b`, read from the page images 2026-12-03) ----------
+{
+w = boot('sa'); doc = w.document;
+const J = x => JSON.parse(w.eval('JSON.stringify(' + x + ')'));
+const set = (id, val) => { w.document.getElementById(id).value = val; };
+const R = (x, d) => Math.round(x * Math.pow(10, d)) / Math.pow(10, d);
+{
+  check('Table C402.5.4 has 13 rows; curtain wall 0.06, high-speed doors 1.30, weepage skylights 0.30 without footnote a (page C4-12)', [J('ICRB_FEN.length'), J('ICRB_FEN[5][1]'), J('ICRB_FEN[12][1]'), J('ICRB_FEN[3]')], [13, 0.06, 1.30, ['Skylights—with condensation weepage openings', 0.30, 0, 0]]);
+  check('Table R403.6.2 efficacies 1.2, 3.8, 2.8, 3.5, 1.2 cfm/W (page R4-12)', J('ICRB_FAN.map(f => f[2])'), [1.2, 3.8, 2.8, 3.5, 1.2]);
+  check('Table C405.5.2(2) base 350/400/500/900 W, parking 0.03..0.08, street frontage No allowance in zone 1 (page C4-71)', [J('ICRB_BASE'), J('ICRB_EXT[0][2]'), J('ICRB_EXT[12][2]'), J('ICRB_EXT.length')], [[350, 400, 500, 900], [0.03, 0.04, 0.06, 0.08], [null, 7, 7, 21], 13]);
+  check('Table C405.5.2(3) facades 0.075/0.113/0.15, ATM 135 + 45 W', [J('ICRB_IND[0][2]'), J('ICRB_ATM')], [[null, 0.075, 0.113, 0.15], [135, 45]]);
+  check('Table C405.7: 9 single-phase rows ending 333 kVA 98.90, 11 three-phase rows ending 1000 kVA 99.28 (page C4-72)', [J('ICRB_TR1.length'), J('ICRB_TR1[8]'), J('ICRB_TR3.length'), J('ICRB_TR3[10]'), J('ICRB_TR3[4]')], [9, [333, 98.90], 11, [1000, 99.28], [112.5, 98.74]]);
+  let r = J('icrbCalc({m:0,t:1,flow:2000,area:1500,units:1})');
+  check('C402.5.3: 2000 L/s over 1500 m² = 1.333 L/s·m² = 0.262 cfm/ft² <= 0.40 at 75 Pa', [R(r.q, 3), R(r.cfm, 3), r.lim, r.pa, r.ok, r.diag], [1.333, 0.262, 0.4, 75, true, false]);
+  r = J('icrbCalc({m:0,t:1,flow:2500,area:1000,units:1})');
+  check('C402.5.3: 2.5 L/s·m² = 0.492 cfm/ft² fails 0.40 but falls in the 0.40..0.60 diagnostic exception', [R(r.cfm, 3), r.ok, r.diag], [0.492, false, true]);
+  check('C402.5.2 sampling: 5 units all, 20 units 7, 50 units 10; limit 0.30 at 50 Pa', [J('icrbCalc({m:0,t:0,flow:1,area:1,units:5}).n'), J('icrbCalc({m:0,t:0,flow:1,area:1,units:20}).n'), J('icrbCalc({m:0,t:0,flow:1,area:1,units:50}).n'), J('icrbCalc({m:0,t:0,flow:1,area:1,units:5}).lim')], [5, 7, 10, 0.3]);
+  check('C402.5.4: windows 0.20, or 0.3 under footnote a; curtain wall 0.06 ignores footnote a', [J('icrbCalc({m:1,k:0,hp:false,rate:0.25}).lim'), J('icrbCalc({m:1,k:0,hp:true,rate:0.25}).lim'), J('icrbCalc({m:1,k:0,hp:true,rate:0.25}).ok'), J('icrbCalc({m:1,k:5,hp:true,rate:0.05}).lim')], [0.2, 0.3, true, 0.06]);
+  r = J('icrbCalc({m:2,flow:300,vol:400,area:450,cz:4,pres:true,att:false,area_fl:160})');
+  check('R402.4.1.3 zone 4: 300 L/s × 3.6 / 400 m³ = 2.70 ACH50 <= 3.0; 0.131 cfm/ft²', [R(r.ach, 2), r.achLim, R(r.cfm, 3), r.ok, r.small], [2.7, 3, 0.131, true, false]);
+  r = J('icrbCalc({m:2,flow:500,vol:400,area:450,cz:2,pres:false,att:false,area_fl:160})');
+  check('R402.4.1.2: 4.50 ACH50 <= 5.0 in any path', [R(r.ach, 2), r.achLim, r.ok], [4.5, 5, true]);
+  r = J('icrbCalc({m:3,k:2,flow:40,w:25})');
+  check('R403.6.2: other exhaust fan 40 L/s = 84.8 cfm (< 90) needs 2.8; 84.76/25 = 3.39 cfm/W passes', [R(r.cfmFlow, 1), r.lim, R(r.eff, 2), r.ok], [84.8, 2.8, 3.39, true]);
+  r = J('icrbCalc({m:3,k:2,flow:50,w:35})');
+  check('R403.6.2: 50 L/s = 105.9 cfm (>= 90) needs 3.5; 3.03 cfm/W fails', [R(r.cfmFlow, 1), r.lim, R(r.eff, 2), r.ok], [105.9, 3.5, 3.03, false]);
+  r = J('icrbCalc({m:4,z:2,rows:[{t:0,q:2000},{t:7,q:6}],it:0,iq:0,atmLoc:1,atmN:3,inst:1500})');
+  check('C405.5.2 zone 3: 500 + 2000 m² × 0.06/0.09290304 (1291.67) + 6 m × 21/0.3048 (413.39) = 2205.06 W; ATM 135 + 2 × 45 = 225 W', [r.base, R(r.rows[0].w, 2), R(r.rows[1].w, 2), R(r.tradable, 2), r.atm, r.ok], [500, 1291.67, 413.39, 2205.06, 225, true]);
+  check('C405.5.2: street frontage in zone 1 gives no allowance', J('icrbCalc({m:4,z:0,rows:[{t:12,q:50}],it:0,iq:10,atmLoc:0,atmN:0,inst:0}).rows[0].w + icrbCalc({m:4,z:0,rows:[{t:12,q:50}],it:0,iq:10,atmLoc:0,atmN:0,inst:0}).ind.w'), 0);
+  check('C405.7: three-phase 75 kVA needs 98.60 %, 98.5 fails; single-phase 167 kVA 98.70', [J('icrbCalc({m:5,ph:3,k:3,eff:98.5}).lim'), J('icrbCalc({m:5,ph:3,k:3,eff:98.5}).ok'), J('icrbCalc({m:5,ph:1,k:6,eff:99}).lim')], [98.6, false, 98.7]);
+}
+let tt;
+w.renderCalc('iecc21b'); w.calcResult('iecc21b'); tt = txt(w, 'icrb_results');
+check('default mode: envelope test shows 0.262 cfm/ft² and C402.5.3, only group 0 visible', [tt.includes('0.262'), tt.includes('C402.5.3'), doc.getElementById('icrb_g0').style.display === '', doc.getElementById('icrb_g4').style.display === 'none'], [true, true, true, true]);
+set('icrb_m', '4'); w.calcResult('iecc21b'); tt = txt(w, 'icrb_results');
+check('exterior lighting mode shows base 500 W and total 2205 W', [tt.includes('500 W'), tt.includes('2205'), doc.getElementById('icrb_g4').style.display === '', doc.getElementById('icrb_g0').style.display === 'none'], [true, true, true, true]);
+set('icrb_m', '5'); w.calcResult('iecc21b'); tt = txt(w, 'icrb_results');
+check('transformer mode shows 98.60 % for 75 kVA three-phase', [tt.includes('98.60'), tt.includes('C405.7')], [true, true]);
+set('icrb_m', '3'); w.calcResult('iecc21b'); tt = txt(w, 'icrb_results');
+check('fan efficacy mode shows 2.8 cfm/W limit', [tt.includes('2.8 cfm/W'), tt.includes('R403.6.2')], [true, true]);
+}
+// ---------- part sbc301n: SBC 301-CR-18 chapter 13 seismic force on nonstructural components (13.3.1, Tables 13-2/13-3) and chapter 30 Part 2 simplified C&C net wind pressures h <= 18 m (30.5, Figure 30-8), read from the page images 2026-12-03 ----------
+{
+w = boot('sa'); doc = w.document;
+const J = x => JSON.parse(w.eval('JSON.stringify(' + x + ')'));
+const set = (id, val) => { w.document.getElementById(id).value = val; };
+const R = (x, d) => Math.round(x * Math.pow(10, d)) / Math.pow(10, d);
+{
+  check('Table 13-2 has 28 rows and Table 13-3 has 28 rows; fasteners of the connecting system 1.25/1.0/1.5; penthouses 2.5/3.5/2.5 (pages 120-121)', [J('XRW_ARCH.length'), J('XRW_MECH.length'), J('XRW_ARCH[9].slice(1)'), J('XRW_ARCH[12].slice(1)')], [28, 28, [1.25, 1.0, 1.5], [2.5, 3.5, 2.5]]);
+  check('Table 13-3: ASME B31 welded piping Rp 12.0, non-B31 threaded piping Rp 4.5, spring isolated Rp 2.0, lighting 1.0/1.5/1.5', [J('XRW_MECH[16][2]'), J('XRW_MECH[19][2]'), J('XRW_MECH[13][2]'), J('XRW_MECH[10].slice(1)')], [12.0, 4.5, 2.0, [1.0, 1.5, 1.5]]);
+  check('Figure 30-8 page 306: roof 0-7 zone 1 A 0.9 at 193 km/h is +0.50/-1.24 (text garbled "-1.2 4"), wall zone 5 A 46.5 at 322 is +2.57/-2.86', [J('XRW_P.r0[1][0][1][2]'), J('XRW_P.w[5][4]')], [[0.50, -1.24], [46.5, [[0.78, -0.87], [0.85, -0.95], [0.92, -1.03], [1.09, -1.21], [1.26, -1.40], [1.45, -1.61], [1.64, -1.83], [2.08, -2.32], [2.57, -2.86]]]]);
+  check('lambda table page 307 as printed: h 9.0 B 1.05, h 12.0 B 1.09, h 18.0 D 1.87; nine speeds', [J('XRW_LAM[3][1]'), J('XRW_LAM[5][1]'), J('XRW_LAM[9][3]'), J('XRW_V.length')], [1.05, 1.09, 1.87, 9]);
+  let r = J('xrwCalc({mode:0,ap:2.5,rp:6,ip:1.5,sds:1,wp:10,z:5,h:10,iso:true})');
+  check('Eq 13-1: 0.4x2.5x1x10x(1+2x0.5)/(6/1.5) = 5.0 kN between 4.5 and 24; vertical 2.0; isolator 2Fp = 10', [R(r.fp1, 6), R(r.fmax, 6), R(r.fmin, 6), R(r.fp, 6), r.gov, R(r.fv, 6), R(r.fiso, 6)], [5, 24, 4.5, 5, 'eq', 2, 10]);
+  r = J('xrwCalc({mode:0,ap:1,rp:2.5,ip:1,sds:1,wp:10,z:0,h:10})');
+  check('Eq 13-1 gives 1.6 kN, the lower limit 0.3x1x1x10 = 3.0 kN governs', [R(r.fp1, 6), R(r.fp, 6), r.gov], [1.6, 3, 'min']);
+  r = J('xrwCalc({mode:0,ap:2.5,rp:1,ip:1.5,sds:1,wp:10,z:20,h:10})');
+  check('z/h capped at 1.0: Eq 13-1 gives 45 kN, the upper limit 1.6x1x1.5x10 = 24 kN governs', [R(r.zh, 6), R(r.fp1, 6), R(r.fp, 6), r.gov], [1, 45, 24, 'max']);
+  r = J('xrwCalc({mode:1,surf:"r0",zone:3,vi:2,A:3.25,hi:3,exp:1,kzt:1,interp:true})');
+  check('roof 0-7 zone 3 V 193 A 3.25 interpolated: +0.45/-2.24; lambda C h 9.0 = 1.40 gives +0.63/-3.136; positive raised to 0.8', [R(r.pp, 4), R(r.pn, 4), r.lam, R(r.qp, 4), R(r.qn, 4), r.dp, R(r.dn, 4), r.minP], [0.45, -2.24, 1.4, 0.63, -3.136, 0.8, -3.136, true]);
+  r = J('xrwCalc({mode:1,surf:"r1",zone:3,vi:0,A:1,hi:0,exp:0,kzt:1,hip:true,theta:20,interp:false})');
+  check('hip roof 20 deg: zone 3 treated as zone 2; A 1.0 takes the lower area 0.9 row +0.60/-1.66 at 177 km/h, lambda B 4.5 m = 1.00', [r.zone, r.hipRule, r.pp, r.pn, r.lam, r.dp, R(r.dn, 4), r.note], [2, true, 0.6, -1.66, 1, 0.8, -1.66, 'lower']);
+  r = J('xrwCalc({mode:1,surf:"w",zone:4,vi:8,A:100,hi:9,exp:2,kzt:1.1,interp:true})');
+  check('wall zone 4 A above 46.5 uses the 46.5 row: 322 km/h +2.57/-2.86 x 1.87 x 1.1', [r.note, R(r.qp, 4), R(r.qn, 4)], ['max', R(2.57 * 1.87 * 1.1, 4), R(-2.86 * 1.87 * 1.1, 4)]);
+}
+let tt;
+w.renderCalc('sbc301n'); w.calcResult('sbc301n'); tt = txt(w, 'xrw_results');
+check('default seismic mode shows Fp and the 13.3.1 note, only group 0 visible', [tt.includes('13.3.1'), tt.includes('Fp'), doc.getElementById('xrw_g0').style.display === '', doc.getElementById('xrw_g1').style.display === 'none'], [true, true, true, true]);
+set('xrw_m', '1'); w.calcResult('sbc301n'); tt = txt(w, 'xrw_results');
+check('wind mode shows Eq 30-3, the 0.8 kN/m² minimum and only group 1 visible', [tt.includes('30-3'), tt.includes('30.2.2'), doc.getElementById('xrw_g1').style.display === '', doc.getElementById('xrw_g0').style.display === 'none'], [true, true, true, true]);
+set('xrw_m', '0'); w.calcResult('sbc301n'); tt = txt(w, 'xrw_results');
+check('switching back to seismic mode works', [tt.includes('13-1'), doc.getElementById('xrw_g0').style.display === ''], [true, true]);
+}
+// ---------- part a19swh: ASHRAE HVAC Applications 2023 (SI) Ch.51 service water heating — Table 6, Table 7, Table 2 + Eq. 9/10 recirculation (read from page images 51.8, 51.9 and 51.18, 2026-12-03) ----------
+{
+w = boot('sa'); doc = w.document;
+const J = x => JSON.parse(w.eval('JSON.stringify(' + x + ')'));
+const set = (id, val) => { w.document.getElementById(id).value = val; };
+{
+  check('Table 6 rows as printed on 51.18', [J('XRX_T6[0].slice(2,5)'), J('XRX_T6[4].slice(2,5)'), J('XRX_MOTEL[1]'), J('XRX_APT[4]')], [[14.4, 83.3, 49.7], [5.7, 41.7, 9.1], [60, 20, 94.8, 53.1], [200, 19, 195, 132.7]]);
+  check('Table 7 medium and high, Table 2 25 mm row', [J('XRX_T7[1][1]'), J('XRX_T7[2][2]'), J('XRX_T2[1]')], [[2.6, 6.4, 11.0, 18.2, 30.3, 41.6], 340, [25, 37, 0.93, 19.5, 0.50]]);
+  // 75 apartments: 32.2 x 75 = 2415 L/h; 60 apartments: 37.9 + 0.4 x (32.2 - 37.9) = 35.62; motels 40 units: 23 + 0.5 x (20 - 23) = 21.5, 132.6 + 0.5 x (94.8 - 132.6) = 113.7
+  const a = J('xrxCalc({m:0,b:9,n:75})'), b = J('xrxCalc({m:0,b:9,n:60})'), c = J('xrxCalc({m:0,b:8,n:40})');
+  check('apartments 75, interpolation at 60, motels 40 units', [Math.round(a.hr * 10) / 10, Math.round(b.per[0] * 100) / 100, Math.round(c.per[0] * 100) / 100, Math.round(c.per[1] * 100) / 100], [2415, 35.62, 21.5, 113.7]);
+  // Type A: 5.7 x 100 = 570; 41.7 x 300 = 12510; 9.1 x 200 = 1820
+  const d = J('xrxCalc({m:0,b:4,n:100,nd:300,na:200})');
+  check('Type A food service', [Math.round(d.hr), Math.round(d.day), Math.round(d.avg)], [570, 12510, 1820]);
+  // medium 60 min: 18.2 x 200 = 3640 L over 1 h; max daily 185 x 200 = 37000
+  const e = J('xrxCalc({m:1,g:1,k:3,p:200})');
+  check('Table 7 medium 60 min x 200 persons', [Math.round(e.V), Math.round(e.flowLh), e.maxD], [3640, 3640, 37000]);
+  // 19.5 W/m x 200 m = 3900 W; 3900/(0.99 x 4186.8 x 10) = 0.09409; risers 2x30 + 60 + 130 = 250 mL/s
+  const f = J('xrxCalc({m:2,s:1,ins:true,rough:false,L:200,dt:10,fu:0,r1:2,r2:1,r3:1})');
+  check('recirculation Eq. 9/10 and simplified risers', [f.q, Math.round(f.Qp * 1e5) / 1e5, Math.round(f.Q10 * 1e5) / 1e5, Math.round(f.simpR * 1000) / 1000, f.simpFU], [3900, 0.09409, 0.09409, 0.25, 0]);
+  const s2 = J('xrxCalc({m:2,s:1,ins:true,rough:false,L:200,dt:10,fu:5,r1:2,r2:0,r3:0})');
+  check('simplified alternatives kept separate', [Math.round(s2.simpFU * 1000) / 1000, Math.round(s2.simpR * 1000) / 1000], [0.3, 0.06]);
+  // 60 W/m x 100 m = 6000 W; 6000/(0.99 x 4186.8 x 5) = 0.2895
+  const r = J('xrxCalc({m:2,s:0,ins:false,rough:true,L:100,dt:5,fu:0,r1:0,r2:0,r3:0})');
+  check('rough 60 W/m bare, dt 5 K', [r.q, Math.round(r.Qp * 1e4) / 1e4], [6000, 0.2895]);
+}
+let tt;
+w.renderCalc('a19swh'); w.calcResult('a19swh'); tt = txt(w, 'xrx_results');
+check('default Table 6 apartments mode', [tt.includes('الجدول 6'), doc.getElementById('xrx_g0').style.display === '', doc.getElementById('xrx_g2').style.display === 'none'], [true, true, true]);
+set('xrx_m', '1'); w.calcResult('a19swh'); tt = txt(w, 'xrx_results');
+check('Table 7 mode shows 3,640 L', [tt.includes('الجدول 7'), tt.includes('3,640') || tt.includes('3640'), doc.getElementById('xrx_g1').style.display === ''], [true, true, true]);
+set('xrx_m', '2'); w.calcResult('a19swh'); tt = txt(w, 'xrx_results');
+check('recirculation mode', [tt.includes('41 450'), tt.includes('19.5'), doc.getElementById('xrx_g2').style.display === '', doc.getElementById('xrx_g0').style.display === 'none'], [true, true, true, true]);
+}
+// ---------- part a18rls: ASHRAE Handbook—Refrigeration 2018 (I-P) Chapter 1 Tables 3, 5, 8 refrigerant line capacities for R-22, R-134a, R-410A (Type L copper) with Notes 2–4/7, read from the page images 2026-12-03 ----------
+{
+w = boot('sa'); doc = w.document;
+const J = x => JSON.parse(w.eval('JSON.stringify(' + x + ')'));
+const set = (id, val) => { w.document.getElementById(id).value = val; };
+{
+  check('Table 3 (p 1.4) R-22: 40 °F suction 1 5/8 = 16.0 and 2 1/8 = 33.1; 4 1/8 liquid = 1263.2; -40 °F suction 1/2 and 5/8 blank; cond factor 140 °F = 0.80/1.26', [J('XRY_R[0].cols[4].c[5]'), J('XRY_R[0].cols[4].c[6]'), J('XRY_R[0].cols[7].c[10]'), J('XRY_R[0].cols[0].c.slice(0,2)'), J('XRY_R[0].cf[6]')], [16.0, 33.1, 1263.2, [null, null], [140, 0.80, 1.26]]);
+  check('Table 5 (p 1.6) R-134a: 40 °F suction 4 1/8 = 119.43 as printed, 1 1/8 = 3.54; 120 °F suction factor 0.902', [J('XRY_R[1].cols[4].c[10]'), J('XRY_R[1].cols[4].c[3]'), J('XRY_R[1].cf[4][1]')], [119.43, 3.54, 0.902]);
+  check('Table 8 (p 1.9) R-410A: 12 copper sizes incl. 3/4; liquid 7/8 Δt 1 °F = 22.6 and Δt 5 °F = 52.92; discharge blank for 3 5/8 and 4 1/8; suction 4 1/8 at 40 °F = 293.70', [J('XRY_R[2].sz.length'), J('XRY_R[2].cols[12].c[3]'), J('XRY_R[2].cols[13].c[3]'), J('XRY_R[2].cols[11].c.slice(10)'), J('XRY_R[2].cols[5].c[11]')], [12, 22.6, 52.92, [null, null], 293.70]);
+  const a = J('xryCalc({m: 0, r: 0, c: 4, load: 20, le: 150, tc: 105, s: 0})');
+  check('R-22 40 °F suction, 20 ton, Le 150 ft: 1 5/8 gives 16.0×(100/150)^0.55 = 12.80 < 20, so 2 1/8 with 33.1×0.8001 = 26.48 ton; Δt = 2×1.5×(20/33.1)^1.8 = 1.21 °F', [a.sel.sz, a.sel.cap.toFixed(2), a.dt.toFixed(2), a.kLe.toFixed(4)], ['2 1/8', '26.48', '1.21', '0.8001']);
+  const b = J('xryCalc({m: 1, r: 0, c: 4, load: 20, le: 150, tc: 105, s: 6})');
+  check('checking 1 5/8 for the same case: 12.80 ton, not enough, Δt = 3×1.25^1.8 = 4.48 °F', [b.sel.cap.toFixed(2), b.ok, b.dt.toFixed(2)], ['12.80', false, '4.48']);
+  const c = J('xryCalc({m: 1, r: 2, c: 12, load: 15, le: 100, tc: 120, s: 3})');
+  check('R-410A liquid 7/8 Δt 1 °F, 15 ton, 100 ft: no condensing factor on liquid; Δt = (15/22.6)^1.8 = 0.48 °F; 100 fpm capacity 6.7', [c.cf, c.sel.cap.toFixed(2), c.dt.toFixed(2), c.sel.v100], [1, '22.60', '0.48', 6.7]);
+  const d = J('xryCalc({m: 1, r: 1, c: 4, load: 3, le: 100, tc: 120, s: 4})');
+  check('R-134a 40 °F suction 1 1/8 at 120 °F condensing: 3.54×0.902 = 3.19 ton', [d.sel.cap.toFixed(2), d.ok], ['3.19', true]);
+  check('140 °F condensing is not printed for R-134a; 3/4 is not listed for R-22; a load beyond 4 1/8 is out of the table', [J('xryCalc({m: 0, r: 1, c: 0, load: 1, le: 100, tc: 140, s: 0}).noCf'), J('xryCalc({m: 1, r: 0, c: 4, load: 1, le: 100, tc: 105, s: 2}).na'), J('xryCalc({m: 0, r: 0, c: 4, load: 500, le: 100, tc: 105, s: 0}).na')], [true, true, true]);
+  check('Table 8 Notes 4 and 6 appear only for R-410A', [J('xryCalc({m: 1, r: 2, c: 12, load: 15, le: 100, tc: 120, s: 3}).n8').indexOf('Note 6') >= 0, J('xryCalc({m: 1, r: 2, c: 12, load: 15, le: 100, tc: 120, s: 3}).n8').indexOf('20°F') >= 0, J('xryCalc({m: 1, r: 1, c: 4, load: 3, le: 100, tc: 120, s: 4}).n8')], [true, true, '']);
+}
+let tt;
+w.renderCalc('a18rls'); w.calcResult('a18rls'); tt = txt(w, 'xry_results');
+check('default: R-22 40 °F suction 35 kW 30 m shows Table 3 and a size, size group hidden', [tt.includes('Table 3'), tt.includes('in OD'), doc.getElementById('xry_g0').style.display === '', doc.getElementById('xry_g1').style.display === 'none'], [true, true, true, true]);
+set('xry_m', '1'); set('xry_c', '212'); set('xry_u', '1'); set('xry_q', '15'); set('xry_le', '100'); set('xry_s', '3'); w.calcResult('a18rls'); tt = txt(w, 'xry_results');
+check('check mode R-410A liquid 7/8: Table 8, 0.48 °F, 100 fpm line shown, size group visible', [tt.includes('Table 8'), tt.includes('0.48'), tt.includes('100 fpm'), doc.getElementById('xry_g1').style.display === ''], [true, true, true, true]);
+set('xry_c', '100'); set('xry_tc', '140'); w.calcResult('a18rls'); tt = txt(w, 'xry_results');
+check('R-134a with 140 °F condensing reports no printed factor', [tt.includes('غير مدرجة')], [true]);
+}
 console.log(fail ? `\n${fail} FAIL` : '\nall ok');
 if (errors.length) { console.log('jsdom errors:', errors.slice(0, 5)); fail++; }
 process.exit(fail ? 1 : 0);
